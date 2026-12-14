@@ -1,0 +1,1 @@
+{"description":"Insider Signal Daily v2 — SEC Form 4 insider-buying signals over iMessage (Linq), summarised with Nebius Token Factory.","engines":{"node":">=18"},"name":"insider-signal-daily","private":true,"scripts":{"smoke":"node test/smoke.mjs","start":"node src/server.js","test":"node test/smoke.mjs"},"type":"module","version":"2.0.0"}

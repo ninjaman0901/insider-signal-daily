@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: insider-signal-daily
+    runtime: node
+    plan: free
+    buildCommand: echo "no build step"
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: LINQ_NUMBER
+        sync: false
+      - key: LINQ_API_KEY
+        sync: false
+      - key: LINQ_WEBHOOK_SECRET
+        sync: false
+      - key: NEBIUS_API_KEY
+        sync: false
