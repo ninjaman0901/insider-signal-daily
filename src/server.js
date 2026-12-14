@@ -1,0 +1,103 @@
+// Insider Signal Daily v2 — dependency-light Node server (no npm install).
+// Routes:
+//   GET  /                  companion page (big START button -> iMessage)
+//   GET  /api/health        200 liveness + config summary (no secrets)
+//   GET  /api/turns         last 50 messages, oldest first
+//   POST /api/turns         {from, text} -> {reply}  (web demo / testing)
+//   GET  /api/brain         model id, provider, mode, last latency (no secrets)
+//   GET  /api/signals       scored Form 4 signals (live EDGAR or snapshot)
+//   GET  /api/brief?lang=   today's brief text (en|zh)
+//   POST /webhooks/linq     Linq message.received webhook (alias /api/linq/webhook)
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { config } from './config.js';
+import { getSignals } from './sec.js';
+import { brainStatus } from './nebius.js';
+import { handleMessage, lastTurns, makeBrief, subscriberCount } from './agent.js';
+import { parseLinqWebhook, sendLinqReply, verifyLinqSignature } from './linq.js';
+
+const startedAt = Date.now();
+const pageTemplate = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+
+function renderPage() {
+  const start = config.linqNumber
+    ? `<a class="start" href="sms:${config.linqNumber}?&body=START">💬 START — text us on iMessage</a>`
+    : `<a class="start disabled" aria-disabled="true">💬 START on iMessage — number coming soon</a>`;
+  const note = config.linqNumber
+    ? `Opens Messages addressed to ${config.linqNumber} with START pre-filled. First brief arrives in the thread immediately; subscribe for Mon–Fri 08:00 ET. Reply STOP any time to opt out, HANDOFF for a human.`
+    : 'Linq number not configured yet (set LINQ_NUMBER) — the button activates automatically once the sandbox line is provisioned. The web demo below runs the same agent.';
+  return pageTemplate.replace('<!--START_BUTTON-->', start)
+    .replace('<p class="note" id="start-note"></p>', `<p class="note" id="start-note">${note}</p>`);
+}
+
+const json = (res, code, obj) => {
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj, null, 2));
+};
+const readBody = (req) => new Promise((resolve, reject) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+  req.on('error', reject);
+});
+
+export const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname;
+
+    if (req.method === 'GET' && path === '/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end(renderPage());
+    }
+    if (req.method === 'GET' && path === '/api/health') {
+      const data = await getSignals();
+      return json(res, 200, {
+        ok: true, service: 'insider-signal-daily', version: '2.0.0',
+        uptimeSec: Math.round((Date.now() - startedAt) / 1000),
+        dataSource: data.source, filingsScanned: data.filingsScanned,
+        linqConfigured: Boolean(config.linqNumber && config.linqApiKey),
+        nebiusConfigured: Boolean(config.nebiusApiKey),
+        subscribers: subscriberCount(),
+      });
+    }
+    if (req.method === 'GET' && path === '/api/brain') return json(res, 200, brainStatus());
+    if (req.method === 'GET' && path === '/api/signals') return json(res, 200, await getSignals());
+    if (req.method === 'GET' && path === '/api/brief') {
+      const lang = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
+      const brief = await makeBrief(lang);
+      return json(res, 200, { lang, via: brief.via, latencyMs: brief.latencyMs ?? null, text: brief.text, dataSource: brief.data.source });
+    }
+    if (req.method === 'GET' && path === '/api/turns') {
+      return json(res, 200, { turns: lastTurns(50) }); // oldest first
+    }
+    if (req.method === 'POST' && path === '/api/turns') {
+      const body = JSON.parse(await readBody(req) || '{}');
+      if (!body.text) return json(res, 400, { error: 'text is required' });
+      const reply = await handleMessage(body.from || 'web-demo', body.text, 'web');
+      return json(res, 200, { reply });
+    }
+    if (req.method === 'POST' && (path === '/webhooks/linq' || path === '/api/linq/webhook')) {
+      const raw = await readBody(req);
+      if (!verifyLinqSignature(raw, req.headers)) return json(res, 401, { error: 'bad signature' });
+      const parsed = parseLinqWebhook(JSON.parse(raw || '{}'));
+      if (!parsed) return json(res, 200, { received: true, ignored: true });
+      const reply = await handleMessage(parsed.from, parsed.text, 'linq');
+      const send = await sendLinqReply(parsed.chatId, reply);
+      // Linq ignores the response body; reply is included for sandbox testing.
+      return json(res, 200, { received: true, reply, sent: send.sent });
+    }
+    return json(res, 404, { error: 'not found', path });
+  } catch (err) {
+    console.error(err);
+    return json(res, 500, { error: String(err.message || err) });
+  }
+});
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  server.listen(config.port, () => {
+    console.log(`Insider Signal Daily v2 on http://localhost:${config.port}`);
+    console.log(`Linq number: ${config.linqNumber || '(unset — placeholder START button)'}`);
+    console.log(`Brain: ${brainStatus().mode} · model ${config.nebiusModel} · ${config.nebiusBaseUrl}`);
+  });
+}
