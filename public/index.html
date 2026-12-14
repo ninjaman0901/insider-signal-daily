@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insider Signal Daily — insider buying, by text</title>
+<style>
+  :root { color-scheme: light dark; --accent:#0a7d4f; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 760px; padding: 24px 16px 64px; line-height: 1.5; }
+  h1 { font-size: 2rem; margin-bottom: 4px; }
+  .sub { opacity: .75; margin-top: 0; }
+  .badge { display:inline-block; border:1px solid #8886; border-radius:999px; padding:4px 12px; font-size:.85rem; margin:4px 4px 4px 0; overflow-wrap:anywhere; }
+  .start { display:block; text-align:center; background:var(--accent); color:#fff; font-size:1.4rem; font-weight:700;
+           padding:18px; border-radius:16px; text-decoration:none; margin:24px 0 8px; }
+  .start.disabled { background:#888; pointer-events:none; }
+  .note { font-size:.9rem; opacity:.75; text-align:center; }
+  .signal { border:1px solid #8886; border-radius:12px; padding:12px 16px; margin:10px 0; overflow-wrap:anywhere; }
+  .signal b.score { float:right; font-size:1.2rem; }
+  .bubble { border-radius:18px; padding:10px 14px; margin:8px 0; max-width:92%; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
+  .user { background:#0a84ff; color:#fff; margin-left:auto; }
+  .agent { background:#8883; margin-right:auto; }
+  form { display:flex; gap:8px; margin-top:12px; }
+  input { flex:1; padding:12px; border-radius:12px; border:1px solid #8888; font-size:1rem; min-width:0; }
+  button { padding:12px 18px; border-radius:12px; border:0; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+  .quick button { background:#8883; color:inherit; margin:4px 4px 0 0; padding:8px 12px; }
+  footer { margin-top:40px; font-size:.85rem; opacity:.7; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<h1>📈 Insider Signal Daily</h1>
+<p class="sub">SEC Form 4 insider-buying signals, filtered and scored, delivered to your iMessage every weekday morning. English / 中文.</p>
+
+<div id="badges">
+  <span class="badge" id="brain-badge">brain: loading…</span>
+  <span class="badge" id="data-badge">data: loading…</span>
+</div>
+
+<!--START_BUTTON-->
+<p class="note" id="start-note"></p>
+
+<h2>Today's signals</h2>
+<div id="signals">Loading live SEC EDGAR Form 4 feed…</div>
+
+<h2>Try the conversation</h2>
+<p class="sub">Same brain as the iMessage agent — this web demo posts to <code>/api/turns</code>. In production you text the number above instead.</p>
+<div id="thread"></div>
+<div class="quick">
+  <button data-msg="START">START</button><button data-msg="BRIEF">BRIEF</button>
+  <button data-msg="TEAM?">TEAM?</button><button data-msg="SUBSCRIBE">SUBSCRIBE</button>
+  <button data-msg="STOP">STOP</button><button data-msg="HANDOFF">HANDOFF</button>
+</div>
+<form id="chat"><input id="msg" placeholder="Text the agent… e.g. START / 订阅 / TEAM?" autocomplete="off"><button>Send</button></form>
+
+<footer>
+  Proof endpoints: <a href="/api/health">/api/health</a> · <a href="/api/turns">/api/turns</a> ·
+  <a href="/api/brain">/api/brain</a> · <a href="/api/signals">/api/signals</a><br>
+  Data: SEC EDGAR Form 4. Noise filtered: option exercises, tax withholding, 10b5-1 plans.
+  Not financial advice. Merry Shipmas entry — Linq (iMessage) + Nebius Token Factory + Shelled AI.
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+async function loadBadges() {
+  const brain = await (await fetch('/api/brain')).json();
+  $('#brain-badge').textContent = brain.configured
+    ? `🧠 ${brain.model} via Nebius Token Factory${brain.lastCall ? ` · last call ${brain.lastCall.latencyMs} ms` : ''}`
+    : `🧠 rule-based fallback (Nebius key pending) · model when live: ${brain.model}`;
+}
+async function loadSignals() {
+  const data = await (await fetch('/api/signals')).json();
+  $('#data-badge').textContent = data.source === 'live-edgar' ? `📡 live EDGAR · ${data.filingsScanned} filings` : `🗂 snapshot ${data.asOf}`;
+  $('#signals').innerHTML = `<p class="sub">${data.label}</p>` + data.signals.map(s =>
+    `<div class="signal"><b class="score">${s.score}/100</b><b>${s.ticker}</b> ${s.company} · ${s.direction.toUpperCase()} $${(s.valueUsd/1e6).toFixed(2)}M<br>${s.why}</div>`).join('');
+}
+function bubble(text, who) {
+  const d = document.createElement('div');
+  d.className = 'bubble ' + who; d.textContent = text;
+  $('#thread').appendChild(d); d.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+async function send(text) {
+  if (!text.trim()) return;
+  bubble(text, 'user');
+  const r = await (await fetch('/api/turns', {method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({from:'web-demo', text})})).json();
+  bubble(r.reply, 'agent'); loadBadges();
+}
+$('#chat').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#msg').value; $('#msg').value=''; send(v); });
+document.querySelectorAll('.quick button').forEach(b => b.addEventListener('click', () => send(b.dataset.msg)));
+loadBadges(); loadSignals();
+</script>
+</body>
+</html>
