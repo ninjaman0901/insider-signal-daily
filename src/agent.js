@@ -20,12 +20,18 @@ const money = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v 
 
 export function ruleBrief(data, lang = 'en') {
   const zh = lang === 'zh';
-  const lines = data.signals.slice(0, 5).map((s, i) =>
+  const buys = data.signals.filter((s) => s.direction === 'buy');
+  const sells = data.signals.filter((s) => s.direction !== 'buy');
+  const main = (buys.length ? buys : sells).slice(0, 5);
+  const lines = main.map((s, i) =>
     `${i + 1}. ${s.ticker} ${s.score}/100 · ${s.direction === 'buy' ? (zh ? '买入' : 'BUY') : (zh ? '卖出' : 'SELL')} ${money(s.valueUsd)} — ${zh ? s.whyZh : s.why}`);
-  const noBuys = !data.signals.some((s) => s.direction === 'buy');
+  if (buys.length && sells.length) lines.push(zh
+    ? `卖出动态（弱信号，仅供参考）：${sells.slice(0, 3).map((s) => `${s.ticker} ${money(s.valueUsd)}`).join('、')}`
+    : `Sales activity (weak signal, context only): ${sells.slice(0, 3).map((s) => `${s.ticker} ${money(s.valueUsd)}`).join(', ')}`);
+  const noBuys = !buys.length;
   const head = zh
-    ? `📈 Insider Signal Daily（${data.labelZh}）\n已过滤期权行权/税务扣缴/10b5-1 等噪音。${noBuys ? '本批申报里没有公开市场买入信号，下面是卖出动态（弱信号）：' : '今日信号：'}`
-    : `📈 Insider Signal Daily (${data.label})\nNoise filtered: option exercises, tax withholding, 10b5-1 plans. ${noBuys ? 'No open-market buys in this batch — showing sales activity (weak signal):' : 'Top signals:'}`;
+    ? `📈 Insider Signal Daily（${data.labelZh}）\n已过滤期权行权/税务扣缴/10b5-1 等噪音。${noBuys ? '本批申报里没有公开市场买入信号，下面是卖出动态（弱信号）：' : '今日内部人买入信号：'}`
+    : `📈 Insider Signal Daily (${data.label})\nNoise filtered: option exercises, tax withholding, 10b5-1 plans. ${noBuys ? 'No open-market buys in this batch — showing sales activity (weak signal):' : 'Top insider buys:'}`;
   const foot = zh
     ? '回复 TICKER?（如 TEAM?）看单票详情，SUBSCRIBE 订阅每日简报，STOP 退订，HANDOFF 转人工。非投资建议。'
     : 'Reply TICKER? (e.g. TEAM?) for detail, SUBSCRIBE for the daily brief, STOP to opt out, HANDOFF for a human. Not financial advice.';

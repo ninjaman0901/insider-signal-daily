@@ -12,7 +12,7 @@ let cache = null; // { at, data }
 
 const tag = (xml, name) => {
   const m = xml.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
-  return m ? m[1].trim() : '';
+  return m ? m[1].trim().replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'") : '';
 };
 const value = (xml, name) => tag(tag(xml, name), 'value') || tag(xml, name);
 const blocks = (xml, name) => [...xml.matchAll(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, 'g'))].map((m) => m[1]);
