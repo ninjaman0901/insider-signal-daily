@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Insider Signal Daily — 60-second walkthrough</title>
+<style>body{font-family:system-ui;max-width:640px;margin:24px auto;padding:0 16px;line-height:1.5}pre{white-space:pre-wrap;background:#f4f4f5;padding:12px;border-radius:12px}button{font-size:16px;padding:10px 18px;border-radius:999px}</style>
+<h1>Insider Signal Daily — walkthrough</h1>
+<p>Equivalent walkthrough for judges without iMessage. On iPhone, tap START on the <a href="/">companion page</a> to text <b>+12054909563</b>. Below runs the same agent live via POST /api/brain: START → brief → SUBSCRIBE → STOP.</p>
+<button id="run">▶ Run 60-second walkthrough</button><div id="out"></div>
+<script>
+const out=document.getElementById('out');
+async function step(text){out.innerHTML+=`<pre><b>You:</b> ${text}</pre>`;
+ const r=await fetch('/api/brain',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({from:'walkthrough',text})});
+ const d=await r.json();out.innerHTML+=`<pre><b>Agent:</b> ${d.reply}</pre>`;}
+document.getElementById('run').onclick=async()=>{out.innerHTML='';for(const t of ['START','SUBSCRIBE','HELP','STOP'])await step(t);};
+</script></html>
