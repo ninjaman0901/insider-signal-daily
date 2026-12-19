@@ -43,7 +43,7 @@
 <h2>Today's signals</h2>
 <div id="signals">Loading live SEC EDGAR Form 4 feed…</div>
 
-<h2>Try the conversation</h2>
+<h2>Try the conversation</h2><p><a href="/demo">▶ 60-second walkthrough (no iPhone needed)</a></p>
 <p class="sub">Same brain as the iMessage agent — this web demo posts to <code>/api/turns</code>. In production you text the number above instead.</p>
 <div id="thread"></div>
 <div class="quick">
@@ -57,7 +57,7 @@
   Proof endpoints: <a href="/api/health">/api/health</a> · <a href="/api/turns">/api/turns</a> ·
   <a href="/api/brain">/api/brain</a> · <a href="/api/signals">/api/signals</a><br>
   Data: SEC EDGAR Form 4. Noise filtered: option exercises, tax withholding, 10b5-1 plans.
-  Not financial advice. Merry Shipmas entry — Linq (iMessage) + Nebius Token Factory + Shelled AI.
+  Not financial advice. Merry Shipmas entry — Linq (iMessage) + Shelled AI.
 </footer>
 
 <script>
@@ -66,7 +66,7 @@ async function loadBadges() {
   const brain = await (await fetch('/api/brain')).json();
   $('#brain-badge').textContent = brain.configured
     ? `🧠 ${brain.model} via Nebius Token Factory${brain.lastCall ? ` · last call ${brain.lastCall.latencyMs} ms` : ''}`
-    : `🧠 rule-based fallback (Nebius key pending) · model when live: ${brain.model}`;
+    : `🧠 rule-based engine (Nebius power-up dropped)`;
 }
 async function loadSignals() {
   const data = await (await fetch('/api/signals')).json();
