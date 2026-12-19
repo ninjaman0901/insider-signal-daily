@@ -17,7 +17,7 @@ export function brainStatus() {
     mode: config.nebiusApiKey ? 'nebius' : 'rule-based-fallback',
     note: config.nebiusApiKey
       ? 'Briefs are summarised by the model above; latency of the last call is shown.'
-      : 'NEBIUS_API_KEY not set (Builder Program pending) — briefs are rule-based, no model call is made.',
+      : 'NEBIUS_API_KEY not set (Builder Program application not approved; Nebius power-up dropped) — briefs are rule-based, no model call is made.',
     lastCall,
   };
 }
