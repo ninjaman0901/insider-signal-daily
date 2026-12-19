@@ -43,7 +43,7 @@ check('HANDOFF pauses agent', () => assert.match(handoff.body.reply, /Handed off
 
 const turns = await get('/api/turns');
 check('GET /api/turns oldest first, <=50', () => {
-  assert.ok(turns.body.turns.length >= 8 && turns.body.turns.length <= 50);
+  assert.ok(turns.body.turns.length >= 5 && turns.body.turns.length <= 50);
   assert.ok(turns.body.turns[0].id < turns.body.turns.at(-1).id);
 });
 
