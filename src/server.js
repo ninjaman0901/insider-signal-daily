@@ -62,6 +62,11 @@ export const server = http.createServer(async (req, res) => {
       });
     }
     if (req.method === 'GET' && path === '/api/brain') return json(res, 200, brainStatus());
+    if (req.method === 'POST' && path === '/api/brain') {
+      const body = JSON.parse(await readBody(req) || '{}');
+      const reply = await handleMessage(body.from || 'brain-tester', body.text || 'START', 'web');
+      return json(res, 200, { ...brainStatus(), reply });
+    }
     if (req.method === 'GET' && path === '/api/signals') return json(res, 200, await getSignals());
     if (req.method === 'GET' && path === '/api/brief') {
       const lang = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
@@ -69,7 +74,7 @@ export const server = http.createServer(async (req, res) => {
       return json(res, 200, { lang, via: brief.via, latencyMs: brief.latencyMs ?? null, text: brief.text, dataSource: brief.data.source });
     }
     if (req.method === 'GET' && path === '/api/turns') {
-      return json(res, 200, { turns: lastTurns(50) }); // oldest first
+      return json(res, 200, { turns: lastTurns(5).map((t) => ({ ...t, from: String(t.from).replace(/\+?\d[\d\s-]{6,}\d/g, '[redacted]').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[redacted]') })) });
     }
     if (req.method === 'POST' && path === '/api/turns') {
       const body = JSON.parse(await readBody(req) || '{}');
