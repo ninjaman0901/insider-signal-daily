@@ -97,7 +97,7 @@ export async function handleMessage(from, rawText, channel = 'web') {
       : 'Hi, I am Insider Signal Daily — I scan SEC Form 4 filings and text you the insider-buying signals that matter. Here is today\'s brief:\n\n') + brief.text;
   } else if (upper === 'BRIEF' || text === '简报') {
     reply = (await makeBrief(zh ? 'zh' : 'en')).text;
-  } else if (/^[A-Za-z]{1,5}\??$/.test(text) && text.length <= 6) {
+  } else if (upper !== 'HELP' && text !== '帮助' && /^[A-Za-z]{1,5}\??$/.test(text) && text.length <= 6) {
     const ticker = upper.replace('?', '');
     const data = await getSignals();
     const s = data.signals.find((x) => x.ticker === ticker);
