@@ -18,6 +18,7 @@ import { parseLinqWebhook, sendLinqReply, verifyLinqSignature } from './linq.js'
 
 const startedAt = Date.now();
 const pageTemplate = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+const demoPage = await readFile(new URL('../public/demo.html', import.meta.url), 'utf8');
 
 function renderPage() {
   const start = config.linqNumber
@@ -50,6 +51,7 @@ export const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       return res.end(renderPage());
     }
+    if (req.method === 'GET' && path === '/demo') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(demoPage); }
     if (req.method === 'GET' && path === '/api/health') {
       const data = await getSignals();
       return json(res, 200, {
