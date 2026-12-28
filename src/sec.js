@@ -82,8 +82,8 @@ export function scoreFilings(filings) {
       const g = byTicker.get(key);
       const bucket = t.code === 'P' ? g.buyers : g.sellers;
       if (t.code === 'P') g.buyUsd += t.valueUsd; else g.sellUsd += t.valueUsd;
-      if (!bucket.has(f.insider)) bucket.set(f.insider, { name: f.insider, roles: f.roles, usd: 0 });
-      bucket.get(f.insider).usd += t.valueUsd;
+      if (!bucket.has(f.insider)) bucket.set(f.insider, { name: f.insider, roles: f.roles, usd: 0, shares: 0 });
+      const person = bucket.get(f.insider); person.usd += t.valueUsd; person.shares += t.shares;
     }
   }
   const signals = [];
@@ -102,6 +102,7 @@ export function scoreFilings(filings) {
       ticker: g.ticker, company: g.company, score,
       valueUsd: Math.round(total), direction: isBuy ? 'buy' : 'sell',
       insiders: names, roles: [...new Set(people.flatMap((p) => p.roles))],
+      people: people.map((p) => ({ name: p.name, roles: p.roles, shares: Math.round(p.shares), price: p.shares ? +(p.usd / p.shares).toFixed(4) : 0, valueUsd: Math.round(p.usd) })),
       why: isBuy
         ? `${people.length > 1 ? `Cluster buy: ${people.length} insiders` : 'Open-market buy'} totalling $${(total / 1e6).toFixed(2)}M (${names.join('; ')}).`
         : `Open-market sale of $${(total / 1e6).toFixed(2)}M (${names.join('; ')}) — sales are a weaker signal than buys.`,

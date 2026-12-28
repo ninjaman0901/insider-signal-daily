@@ -12,6 +12,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { config } from './config.js';
 import { getSignals } from './sec.js';
+import { buildBrief } from './brief.js';
 import { brainStatus } from './nebius.js';
 import { handleMessage, lastTurns, makeBrief, subscriberCount } from './agent.js';
 import { parseLinqWebhook, sendLinqReply, verifyLinqSignature } from './linq.js';
@@ -69,6 +70,7 @@ export const server = http.createServer(async (req, res) => {
       const reply = await handleMessage(body.from || 'brain-tester', body.text || 'START', 'web');
       return json(res, 200, { ...brainStatus(), reply });
     }
+    if (req.method === 'GET' && (path === '/api/brief.json' || path === '/brief.json')) return json(res, 200, buildBrief(await getSignals()));
     if (req.method === 'GET' && path === '/api/signals') return json(res, 200, await getSignals());
     if (req.method === 'GET' && path === '/api/brief') {
       const lang = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
