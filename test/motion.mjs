@@ -35,65 +35,64 @@ check('homepage template exposes reveal, score, count, nav, progress, and hero h
   assert.match(html, /class="proof-band" aria-labelledby="proof-title" data-reveal="replay"/);
 });
 
-check('reveals animate only for bottom crossings in the matching scroll direction', () => {
+check('reserve-zone reveals use 85/88 hysteresis, 550/450 timing, and 60/40 stagger', () => {
   assert.match(html, /translate3d\(0,16px,0\)/);
-  assert.match(html, /transition:opacity \.5s ease,transform \.5s ease/);
-  assert.match(html, /\[data-reveal\] \{[^}]*transition-delay:0ms;/);
-  assert.match(html, /\[data-reveal\]\.is-revealed \{[^}]*transition-delay:var\(--reveal-delay,0ms\);/);
+  assert.match(html, /\[data-reveal\] \{[^}]*transition:opacity \.45s ease-in,transform \.45s ease-in;[^}]*transition-delay:0ms;/);
+  assert.match(html, /\[data-reveal\]\.is-revealed \{[^}]*transition:opacity \.55s ease-out,transform \.55s ease-out;[^}]*transition-delay:var\(--reveal-delay,0ms\);/);
   assert.match(html, /\.motion-ready \.is-instant,\.motion-ready \.is-instant \* \{ transition:none!important; \}/);
   assert.match(html, /let lastScrollY = window\.scrollY/);
   assert.match(html, /let scrollDirection = null/);
   assert.match(html, /function trackScrollDirection\(\)/);
-  assert.match(html, /function viewportZone\(entry\)/);
-  assert.match(html, /entry\.rootBounds\?\.top/);
-  assert.match(html, /entry\.rootBounds\?\.bottom/);
+  assert.match(html, /function reserveState\(/);
+  assert.match(html, /const enterLine = viewportHeight \* 0\.85/);
+  assert.match(html, /const exitLine = viewportHeight \* 0\.88/);
+  assert.match(html, /revealObserver = new IntersectionObserver/);
   assert.match(html, /replayObserver = new IntersectionObserver/);
-  assert.match(html, /threshold: \[0\.05, 0\.15\]/);
-  assert.match(html, /rootMargin: '0px 0px -10% 0px'/);
-  assert.match(html, /scrollDirection === 'down' && zone === 'below'\) element\.classList\.add\(visibleClass\)/);
-  assert.match(html, /scrollDirection === 'up' && zone === 'below'\) element\.classList\.remove\(visibleClass\)/);
-  assert.match(html, /else showInstant\(element, visibleClass\)/);
+  assert.match(html, /threshold: 0, rootMargin: '0px 0px -15% 0px'/);
+  assert.doesNotMatch(html, /threshold: \[0\.05, 0\.15\]/);
+  assert.doesNotMatch(html, /rootMargin: '0px 0px -10% 0px'/);
+  assert.match(html, /pendingInstant = true/);
+  assert.match(html, /instantUntil = performance\.now\(\) \+ 1000/);
+  assert.match(html, /reconcileMotion\(true\)/);
   assert.match(html, /trackScrollDirection\(\); requestScrollTick\(\)/);
+  assert.match(html, /--reveal-stagger:60ms/);
   assert.match(html, /--reveal-stagger:40ms/);
 });
 
-check('directional state machine animates bottom crossings and makes top crossings instant', () => {
-  const start = html.indexOf('  function viewportZone(entry)');
-  const end = html.indexOf('  function startObservers()', start);
+check('reserve state animates bottom entry/exit and keeps top crossings instant', () => {
+  const start = html.indexOf('  function reserveState(');
+  const end = html.indexOf('  function reconcileMotion(', start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
-  const harness = (direction) => {
-    const frames = [];
-    const factory = new Function('scrollDirection', 'window', 'requestAnimationFrame', `${source}\nreturn updateDirectionalTarget;`);
-    const update = factory(direction, { innerHeight: 1000 }, (fn) => frames.push(fn));
-    const classes = new Set();
-    const element = { classList: {
-      add: (...names) => names.forEach((name) => classes.add(name)),
-      remove: (...names) => names.forEach((name) => classes.delete(name)),
-    } };
-    const run = (ratio, top, bottom, initial = []) => {
-      classes.clear();
-      initial.forEach((name) => classes.add(name));
-      update({ target: element, intersectionRatio: ratio, boundingClientRect: { top, bottom }, rootBounds: { top: 0, bottom: 900 } }, 'is-revealed');
-      return new Set(classes);
-    };
-    return { run, classes, frames };
-  };
+  const reserveState = new Function(`${source}\nreturn reserveState;`)();
+  assert.deepEqual(reserveState({ visible: false }, { top: 840 }, 1000, 'down', false), { visible: true, changed: true, instant: false });
+  assert.deepEqual(reserveState({ visible: false }, { top: 860 }, 1000, 'down', false), { visible: false, changed: false, instant: false });
+  assert.deepEqual(reserveState({ visible: true }, { top: 860 }, 1000, 'up', false), { visible: true, changed: false, instant: false });
+  assert.deepEqual(reserveState({ visible: true }, { top: 880 }, 1000, 'up', false), { visible: false, changed: true, instant: false });
+  assert.deepEqual(reserveState({ visible: true }, { top: 900 }, 1000, 'up', false), { visible: false, changed: true, instant: false });
+  assert.deepEqual(reserveState({ visible: false }, { top: -50 }, 1000, 'up', false), { visible: true, changed: true, instant: true });
+  assert.deepEqual(reserveState({ visible: true }, { top: -50 }, 1000, 'down', false), { visible: true, changed: false, instant: false });
+  assert.deepEqual(reserveState({ visible: false }, { top: 840 }, 1000, 'down', true), { visible: true, changed: true, instant: true });
+});
 
-  const down = harness('down');
-  assert.deepEqual(down.run(0.15, 850, 950), new Set(['is-revealed']));
-  assert.deepEqual(down.run(0.04, -100, 50, ['is-revealed']), new Set(['is-revealed', 'is-instant']));
-  down.frames.forEach((frame) => frame());
-  assert.equal(down.classes.has('is-instant'), false);
-
-  const up = harness('up');
-  assert.deepEqual(up.run(0.04, 850, 950, ['is-revealed']), new Set());
-  assert.deepEqual(up.run(0.15, -100, 50), new Set(['is-revealed', 'is-instant']));
-  up.frames.forEach((frame) => frame());
-  assert.equal(up.classes.has('is-instant'), false);
-
-  assert.deepEqual(down.run(0.1, 850, 950), new Set());
-  assert.deepEqual(down.run(0.1, 850, 950, ['is-revealed']), new Set(['is-revealed']));
+check('tall motion targets observe a heading or first child sentinel', () => {
+  const start = html.indexOf('  function motionSentinel(');
+  const end = html.indexOf('  function setMotionVisible(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const motionSentinel = new Function('window', `${source}\nreturn motionSentinel;`)({ innerHeight: 1000 });
+  const heading = {};
+  const first = {};
+  const small = { getBoundingClientRect: () => ({ height: 500 }), querySelector: () => { throw new Error('small targets must not query'); } };
+  const tall = { getBoundingClientRect: () => ({ height: 700 }), querySelector: () => heading, firstElementChild: first };
+  const noHeading = { getBoundingClientRect: () => ({ height: 700 }), querySelector: () => null, firstElementChild: first };
+  const fallback = { getBoundingClientRect: () => ({ height: 700 }), querySelector: () => null, firstElementChild: null };
+  const child = { closest: () => tall };
+  assert.equal(motionSentinel(small), small);
+  assert.equal(motionSentinel(tall), heading);
+  assert.equal(motionSentinel(noHeading), first);
+  assert.equal(motionSentinel(fallback), fallback);
+  assert.equal(motionSentinel(child), heading);
 });
 
 check('score rings and breakdown bars use viewport-triggered sweep and fill hooks', () => {
@@ -102,9 +101,13 @@ check('score rings and breakdown bars use viewport-triggered sweep and fill hook
   assert.match(html, /\.motion-ready \.score-breakdown:not\(\.is-animated\)/);
   assert.match(html, /transform:scaleX\(0\)/);
   assert.match(html, /data-animate="score"/);
-  assert.match(html, /updateDirectionalTarget\(entry, 'is-animated'\)/);
+  assert.match(html, /reserveState\(record, rect, window\.innerHeight, scrollDirection, instant\)/);
   assert.match(html, /scoreObserver = new IntersectionObserver/);
-  assert.match(html, /threshold: \[0\.05, 0\.15\], rootMargin: '0px 0px -10% 0px'/);
+  assert.match(html, /threshold: 0, rootMargin: '0px 0px -15% 0px'/);
+  assert.match(html, /transition:stroke-dashoffset \.45s ease-in/);
+  assert.match(html, /transition:stroke-dashoffset \.55s ease-out/);
+  assert.match(html, /transition:transform \.45s ease-in/);
+  assert.match(html, /transition:transform \.55s ease-out/);
 });
 
 check('stat count-up stores the exact server value and finishes on that value', () => {

@@ -77,14 +77,15 @@ check('conversation keeps asymmetric bubbles but removes outer card chrome and f
   assert.match(html, /\.bubble\.user \{[^}]*margin-left:auto;/);
 });
 
-check('motion keeps early opaque nav, directional hysteresis, sticky sidebar, and one-time counts', () => {
+check('motion keeps early opaque nav, reserve-zone hysteresis, sticky sidebar, and one-time counts', () => {
   assert.match(html, /scrollTop > 40/);
   assert.match(html, /replayObserver/);
-  assert.match(html, /threshold: \[0\.05, 0\.15\]/);
+  assert.match(html, /threshold: 0, rootMargin: '0px 0px -15% 0px'/);
   assert.match(html, /trackScrollDirection/);
-  assert.match(html, /rootMargin: '0px 0px -10% 0px'/);
-  assert.match(html, /scrollDirection === 'up' && zone === 'below'/);
-  assert.match(html, /showInstant\(element, visibleClass\)/);
+  assert.match(html, /viewportHeight \* 0\.85/);
+  assert.match(html, /viewportHeight \* 0\.88/);
+  assert.match(html, /motionSentinel/);
+  assert.match(html, /pendingInstant/);
   assert.match(html, /\.desk-sidebar \{ position:sticky;/);
   assert.match(html, /dataset\.counted === 'true'/);
   assert.match(html, /dataset\.counted = 'true'/);
