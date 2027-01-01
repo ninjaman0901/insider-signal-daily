@@ -1,0 +1,284 @@
+// Step 5 tests use an ephemeral environment-only dummy key and mocked fetch.
+// No real credentials or network requests are used.
+import assert from 'node:assert';
+import { randomUUID } from 'node:crypto';
+
+process.env.STEPFUN_API_KEY = randomUUID();
+process.env.STEPFUN_MODEL = 'step-5';
+process.env.STEPFUN_BASE_URL = 'https://stepfun.test/v1';
+process.env.STEPFUN_REASONING_EFFORT = 'medium';
+process.env.STEPFUN_MAX_SIGNALS = '5';
+process.env.STEPFUN_MAX_TOKENS = '2000';
+process.env.SEC_CACHE_MS = '50';
+
+const { enrichBrief, stepfunChat, stepfunStatus } = await import('../src/stepfun.js');
+const { buildBrief } = await import('../src/brief.js');
+const { handleMessage } = await import('../src/agent.js');
+const { server, sanitizeLiveError } = await import('../src/server.js');
+const originalFetch = globalThis.fetch;
+let calls = 0;
+let requests = [];
+let handler;
+
+globalThis.fetch = async (url, options) => {
+  if (!options?.body) return originalFetch(url, options);
+  calls++;
+  requests.push({ url, options, body: JSON.parse(options.body) });
+  if (handler) return handler(options);
+  return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '[]' } }], usage: { prompt_tokens: 11, completion_tokens: 22 } }) };
+};
+
+let passed = 0;
+const check = (name, fn) => { fn(); passed++; console.log(`ok - ${name}`); };
+const fixture = (count = 6) => buildBrief({
+  source: 'test-edgar', filingsScanned: 40,
+  signals: Array.from({ length: count }, (_, i) => ({
+    ticker: `T${i}`, company: `Company ${i}`, score: 90 - i, valueUsd: 100000 + i,
+    direction: i % 2 ? 'sell' : 'buy', roles: ['CEO'],
+    people: [{ name: `Insider ${i}`, roles: ['CEO'], shares: 100 + i, price: 100, valueUsd: 100000 + i }],
+  })),
+});
+const answer = (signal, overrides = {}) => ({
+  ticker: signal.ticker, insider_name: signal.insider_name,
+  why_it_matters_en: `The filing discloses a ${signal.action} by the named insider.`,
+  why_it_matters_zh: '申报披露了具名内部人的交易。',
+  skeptic_rebuttal_en: 'The amount may be small relative to unknown holdings, and footnotes may be incomplete.',
+  skeptic_rebuttal_zh: '金额相对已知持仓可能较小，且脚注可能不完整。',
+  ...overrides,
+});
+const respond = (items) => () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(items) } }], usage: { prompt_tokens: 11, completion_tokens: 22 } }) });
+
+try {
+  let brief = fixture();
+  const zero = { ...brief, signals: [], by_ticker: {} };
+  const zeroWithNotes = buildBrief({ source: 'test-edgar', filingsScanned: 40, signals: [] });
+  const skipped = await enrichBrief(zero);
+  check('zero signals skip model and preserve zero notes/source', () => {
+    assert.equal(calls, 0);
+    assert.equal(skipped.ai_enrichment.status, 'skipped-zero-signals');
+    assert.equal(skipped.data_source, 'test-edgar');
+    assert.deepEqual(skipped.signals, []);
+    assert.equal(zeroWithNotes.zero_result_note_en, 'Scanned 40 Form 4 filings; no open-market insider buys or sales passed the noise filters today.');
+    assert.equal(zeroWithNotes.zero_result_note_zh, '已扫描 40 份 Form 4 申报；今日没有通过噪音过滤的公开市场内部人买入或卖出。');
+  });
+
+  handler = () => new Promise((resolve) => setTimeout(() => resolve({
+    ok: true, status: 200,
+    json: async () => ({ choices: [{ message: { content: JSON.stringify(brief.signals.slice(0, 5).map((s) => answer(s))) } }], usage: { prompt_tokens: 11, completion_tokens: 22 } }),
+  }), 10));
+  const results = await Promise.all(Array.from({ length: 8 }, () => enrichBrief(brief)));
+  const cached = await enrichBrief(brief);
+  check('one batched call for top five; concurrent requests single-flight and cache', () => {
+    assert.equal(calls, 1);
+    assert.equal(results[0].ai_enrichment.signals_enriched, 5);
+    assert.equal(cached.ai_enrichment.signals_enriched, 5);
+    assert.equal(calls, 1);
+    assert.ok(results[0].signals[0].why_it_matters_en);
+    assert.equal(results[0].signals[0].by_ticker, undefined);
+    assert.strictEqual(results[0].by_ticker.T0[0], results[0].signals[0]);
+    assert.equal(results[0].signals[5].why_it_matters_en, undefined);
+    const input = requests[0].body;
+    assert.equal(input.model, 'step-5');
+    assert.equal(input.max_tokens, 2000);
+    assert.equal(input.reasoning_effort, 'medium');
+    assert.match(input.messages[0].content, /EXACTLY one JSON item per input signal/);
+    assert.match(input.messages[0].content, /forbid ALL numerals/);
+    assert.equal(input.messages.length, 2);
+    const payload = JSON.parse(input.messages[1].content);
+    assert.equal(payload.signals.length, 5);
+    assert.equal(payload.data_source, 'test-edgar');
+    assert.equal(payload.scanned_count, 40);
+    assert.deepEqual(Object.keys(payload.signals[0]).sort(), ['action', 'company', 'data_source', 'insider_name', 'price', 'role', 'scanned_count', 'score', 'shares', 'ticker', 'value_usd'].sort());
+  });
+  check('status includes latency, usage and no secret', () => {
+    const status = stepfunStatus();
+    assert.equal(status.provider, 'StepFun');
+    assert.equal(status.lastCall.ok, true);
+    assert.deepEqual(status.lastCall.usage, { prompt_tokens: 11, completion_tokens: 22 });
+    assert.equal(typeof status.lastCall.latencyMs, 'number');
+    assert.ok(!JSON.stringify(status).includes(process.env.STEPFUN_API_KEY));
+  });
+
+  brief = fixture(1);
+  brief.signals[0].score = 71;
+  handler = respond([
+    { ...answer(brief.signals[0], { why_it_matters_en: 'A fabricated $999,999 amount.' }), ticker: 'WRONG' },
+    { ...answer(brief.signals[0]), ticker: 'ALSO-WRONG', insider_name: 'Wrong Person' },
+  ]);
+  const invalid = await enrichBrief(brief);
+  check('ticker + insider mismatches are dropped', () => {
+    assert.equal(invalid.ai_enrichment.signals_enriched, 0);
+    assert.equal(invalid.ai_enrichment.drop_reasons['missing-item'], 1);
+  });
+
+  brief = fixture(1);
+  brief.signals[0].score = 72;
+  handler = respond([answer(brief.signals[0], { skeptic_rebuttal_en: 'It could represent 75% of holdings.' })]);
+  const percent = await enrichBrief(brief);
+  check('unsupported percentage drops explanation, keeps deterministic line', () => {
+    assert.equal(percent.ai_enrichment.signals_enriched, 0);
+    assert.ok(percent.signals[0].one_line_en);
+    assert.equal(percent.signals[0].skeptic_rebuttal_en, undefined);
+  });
+
+  brief = fixture(1);
+  brief.signals[0].score = 73;
+  handler = respond([answer(brief.signals[0], { why_it_matters_en: 'x'.repeat(241) })]);
+  const long = await enrichBrief(brief);
+  check('over-length explanations are dropped', () => assert.equal(long.ai_enrichment.signals_enriched, 0));
+
+  brief = fixture(1);
+  brief.signals[0].score = 78;
+  handler = respond([answer(brief.signals[0], { why_it_matters_en: 'The disclosed score is 90 out of 100.' })]);
+  const quotedNumber = await enrichBrief(brief);
+  check('even input numerals are rejected inside explanations', () => {
+    assert.equal(quotedNumber.ai_enrichment.signals_enriched, 0);
+    assert.equal(quotedNumber.ai_enrichment.drop_reasons['invented-number'], 1);
+  });
+
+  brief = fixture(1);
+  brief.signals[0].score = 79;
+  handler = respond([answer(brief.signals[0], { skeptic_rebuttal_en: 'The insider may have sold three shares.' })]);
+  const spelledNumber = await enrichBrief(brief);
+  check('spelled-out share counts are also rejected', () => {
+    assert.equal(spelledNumber.ai_enrichment.signals_enriched, 0);
+    assert.equal(spelledNumber.ai_enrichment.drop_reasons['invented-number'], 1);
+  });
+
+  brief = fixture(3);
+  brief.signals.forEach((signal, index) => { signal.score = 61 - index; });
+  const beforeRetry = calls;
+  handler = (options) => {
+    const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
+    const items = calls === beforeRetry + 1 ? payload.signals.slice(0, 1) : payload.signals;
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(items.map((s) => answer(s))) } }], usage: { prompt_tokens: 11, completion_tokens: 22 } }) };
+  };
+  const retried = await enrichBrief(brief);
+  check('partial first response retries only missing signals and merges success', () => {
+    assert.equal(calls - beforeRetry, 2);
+    assert.equal(retried.ai_enrichment.status, 'enriched');
+    assert.equal(retried.ai_enrichment.signals_requested, 3);
+    assert.equal(retried.ai_enrichment.signals_enriched, 3);
+    assert.deepEqual(retried.ai_enrichment.drop_reasons, { 'missing-item': 0, 'name-mismatch': 0, 'invented-number': 0, 'over-length': 0 });
+    const retryPayload = JSON.parse(requests.at(-1).body.messages[1].content);
+    assert.deepEqual(retryPayload.signals.map((s) => s.ticker), ['T1', 'T2']);
+    assert.match(requests.at(-1).body.messages[0].content, /STRICT RETRY/);
+    assert.deepEqual(retried.ai_enrichment.usage, { prompt_tokens: 22, completion_tokens: 44 });
+  });
+
+  brief = fixture(1);
+  brief.signals[0].score = 60;
+  const beforeTickerOnly = calls;
+  handler = respond([answer(brief.signals[0], { insider_name: 'Incorrect Name' })]);
+  const tickerOnly = await enrichBrief(brief);
+  check('unique ticker falls back to ticker-only alignment', () => {
+    assert.equal(calls - beforeTickerOnly, 1);
+    assert.equal(tickerOnly.ai_enrichment.status, 'enriched');
+    assert.equal(tickerOnly.ai_enrichment.signals_enriched, 1);
+  });
+
+  brief = fixture(5);
+  brief.signals.forEach((signal, index) => { signal.score = 59 - index; });
+  brief.signals[1].ticker = 'DUP';
+  brief.signals[2].ticker = 'DUP';
+  const dropItems = [
+    answer(brief.signals[0]),
+    answer(brief.signals[1], { insider_name: 'Wrong Person' }),
+    answer(brief.signals[2], { why_it_matters_en: 'A fabricated 75% move.' }),
+    answer(brief.signals[3], { why_it_matters_en: 'x'.repeat(241) }),
+    answer(brief.signals[4], { ticker: 'UNKNOWN' }),
+  ];
+  const beforeDrops = calls;
+  handler = respond(dropItems);
+  const partial = await enrichBrief(brief);
+  check('drop reasons count final causes and incomplete coverage is partial-enriched', () => {
+    assert.equal(calls - beforeDrops, 2);
+    assert.equal(partial.ai_enrichment.status, 'partial-enriched');
+    assert.equal(partial.ai_enrichment.signals_requested, 5);
+    assert.equal(partial.ai_enrichment.signals_enriched, 1);
+    assert.deepEqual(partial.ai_enrichment.drop_reasons, { 'missing-item': 1, 'name-mismatch': 1, 'invented-number': 1, 'over-length': 1 });
+    assert.ok(partial.signals.every((signal) => signal.one_line_en));
+  });
+
+  brief = fixture(1);
+  brief.signals[0].score = 74;
+  handler = () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'not json' } }] }) });
+  const parseError = await enrichBrief(brief);
+  check('parse failure has explicit fallback status', () => assert.equal(parseError.ai_enrichment.status, 'fallback-parse-error'));
+
+  brief = fixture(1);
+  brief.signals[0].score = 75;
+  handler = () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); };
+  const timeout = await enrichBrief(brief);
+  check('timeout has explicit fallback status', () => assert.equal(timeout.ai_enrichment.status, 'fallback-timeout'));
+
+  brief = fixture(1);
+  brief.signals[0].score = 76;
+  handler = () => ({ ok: false, status: 429 });
+  const httpError = await enrichBrief(brief);
+  check('HTTP failure has explicit fallback status', () => assert.equal(httpError.ai_enrichment.status, 'fallback-http-429'));
+
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  brief = fixture(1);
+  brief.signals[0].score = 77;
+  handler = respond([answer(brief.signals[0])]);
+  const expired = await enrichBrief(brief);
+  check('cache expires after SEC_CACHE_MS', () => assert.equal(expired.ai_enrichment.status, 'enriched'));
+
+  handler = (options) => {
+    const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(payload.signals.map((s) => answer(s))) } }], usage: { prompt_tokens: 7, completion_tokens: 9 } }) };
+  };
+  const startReply = await handleMessage('+15550007777', 'BRIEF');
+  const ticker = startReply.match(/\d+\. ([A-Z]+)/)?.[1];
+  assert.ok(ticker, 'enriched brief should include a ticker');
+  const detailReply = await handleMessage('+15550007777', `${ticker}?`);
+  check('agent uses enriched sentences, bounded length, visible source; detail has paragraphs', () => {
+    assert.match(startReply, /Step 5 explanations/);
+    assert.match(startReply, /Skeptic:/);
+    assert.match(startReply, /Data:.*(?:snapshot|live-edgar)/);
+    assert.ok(startReply.length <= 900);
+    assert.match(detailReply, /The filing discloses/);
+    assert.match(detailReply, /The amount may be small/);
+    assert.match(detailReply, /Data:.*(?:snapshot|live-edgar)/);
+  });
+  const unknownTicker = await handleMessage('+15550007777', 'ZZZZZ?');
+  check('unknown ticker returns honest not-found reply without throwing', () => {
+    assert.match(unknownTicker, /not in the current signal list/);
+    assert.match(unknownTicker, /(?:snapshot|live-edgar)/);
+  });
+
+  await new Promise((resolve) => server.listen(0, resolve));
+  handler = (options) => {
+    const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(payload.signals.map((s) => answer(s))) } }], usage: { prompt_tokens: 7, completion_tokens: 9 } }) };
+  };
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const health = await (await fetch(`${base}/api/health`)).json();
+  const endpointBrief = await (await fetch(`${base}/api/brief.json`)).json();
+  check('server brief endpoint enriches and health reports StepFun without key', () => {
+    assert.equal(health.stepfunConfigured, true);
+    assert.ok(!JSON.stringify(health).includes(process.env.STEPFUN_API_KEY));
+    assert.equal(endpointBrief.ai_enrichment.provider, 'StepFun');
+    assert.ok(endpointBrief.data_source);
+    assert.ok(endpointBrief.signals.some((s) => s.why_it_matters_en));
+    if (endpointBrief.live_error) {
+      assert.ok(endpointBrief.live_error.length <= 500);
+      assert.doesNotMatch(endpointBrief.live_error, /https?:\/\/|Bearer\s+\S+|@/);
+    }
+  });
+  check('live_error sanitizer redacts URLs, credentials, email, and control characters', () => {
+    const secret = randomUUID();
+    const clean = sanitizeLiveError(`fetch failed https://example.test/path?token=${secret} Bearer ${secret} user@example.test\nsk-${secret}`);
+    assert.ok(!clean.includes(secret));
+    assert.ok(!clean.includes('user@example.test'));
+    assert.doesNotMatch(clean, /https?:\/\/|\n/);
+    assert.match(clean, /\[redacted\]/);
+    assert.match(clean, /\[url\]/);
+    assert.match(clean, /\[email\]/);
+  });
+  server.close();
+} finally {
+  globalThis.fetch = originalFetch;
+}
+console.log(`\n${passed} StepFun checks passed`);

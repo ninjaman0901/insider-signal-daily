@@ -2,7 +2,8 @@
 // One task end-to-end: text START -> get today's brief -> optionally
 // SUBSCRIBE for the daily brief -> STOP / HANDOFF escape hatches.
 import { getSignals } from './sec.js';
-import { nebiusChat, brainStatus } from './nebius.js';
+import { buildBrief } from './brief.js';
+import { enrichBrief, stepfunStatus } from './stepfun.js';
 
 export const turns = []; // {id, at, from, role: 'user'|'agent', text, channel}
 const subscribers = new Map(); // from -> {lang, time, since, handoff}
@@ -38,19 +39,50 @@ export function ruleBrief(data, lang = 'en') {
   return [head, ...lines, foot].join('\n');
 }
 
-// Brief via Nebius when configured; honest rule-based fallback otherwise.
+const firstSentence = (text) => (String(text || '').match(/[^.!?。！？]+[.!?。！？]?/u)?.[0] || '').trim();
+
+function enrichedBrief(brief, data, lang) {
+  const zh = lang === 'zh';
+  const main = brief.signals.slice(0, 3);
+  const source = `${zh ? '数据' : 'Data'}: ${zh ? data.labelZh : data.label} (${data.source})`;
+  const foot = zh ? '非投资建议。' : 'Not financial advice.';
+  const head = zh ? '📈 Insider Signal Daily — Step 5 解读' : '📈 Insider Signal Daily — Step 5 explanations';
+  // Keep the source and disclaimer visible even when model prose is verbose.
+  const max = 900 - source.length - foot.length - 2;
+  const perSignal = Math.floor((max - (main.length - 1)) / Math.max(1, main.length));
+  const clip = (text, length) => {
+    const chars = [...text];
+    return chars.length <= length ? text : `${chars.slice(0, Math.max(0, length - 1)).join('')}…`;
+  };
+  const lines = main.map((s, i) => {
+    const heading = `${i + 1}. ${s.ticker} ${s.score}/100 · ${s.action === 'buy' ? (zh ? '买入' : 'BUY') : (zh ? '卖出（弱信号）' : 'SELL (weak signal)')}`;
+    const why = clip(firstSentence(zh ? s.why_it_matters_zh : s.why_it_matters_en), Math.floor((perSignal - heading.length) / 2) - 12);
+    const skeptic = clip(firstSentence(zh ? s.skeptic_rebuttal_zh : s.skeptic_rebuttal_en), Math.floor((perSignal - heading.length) / 2) - 12);
+    return `${heading}\n${why}\n${zh ? '质疑' : 'Skeptic'}: ${skeptic}`;
+  });
+  return [head, ...lines, source, foot].join('\n');
+}
+
+// StepFun powers live explanations; deterministic ruleBrief remains the fallback.
 export async function makeBrief(lang = 'en') {
   const data = await getSignals();
-  const rule = ruleBrief(data, lang);
-  const brain = brainStatus();
-  if (!brain.configured) return { text: rule, data, brain, via: 'rule-based-fallback' };
-  const out = await nebiusChat([
-    { role: 'system', content: 'You summarise SEC Form 4 insider-trading signals for a text-message brief. Be concise, keep every ticker, score and dollar figure exactly as given, never invent data, end with "Not financial advice."' },
-    { role: 'user', content: `Rewrite this brief in ${lang === 'zh' ? 'Simplified Chinese' : 'English'} for iMessage, max 900 characters:\n\n${rule}` },
-  ]);
-  if (!out) return { text: rule, data, brain: brainStatus(), via: 'rule-based-fallback (Nebius call failed)' };
-  return { text: out.text, data, brain: brainStatus(), via: `nebius:${out.model}`, latencyMs: out.latencyMs };
+  const brief = await enrichBrief(buildBrief(data));
+  const brain = stepfunStatus();
+  if (brief.ai_enrichment.status !== 'enriched' || !brief.ai_enrichment.signals_enriched) {
+    return {
+      text: ruleBrief(data, lang), data, brief, brain, via: 'rule-based-fallback',
+      fallbackReason: brief.ai_enrichment.error || brief.ai_enrichment.status,
+    };
+  }
+  return {
+    text: enrichedBrief(brief, data, lang), data, brief, brain,
+    via: `stepfun:${brain.model}`, latencyMs: brief.ai_enrichment.latency_ms,
+  };
 }
+
+// Retired Nebius rewrite path (kept as history, never invoked):
+// const out = await nebiusChat([...]);
+// return { text: out.text, data, brain: brainStatus(), via: `nebius:${out.model}` };
 
 function nextBriefTime() {
   // Next weekday 08:00 America/New_York, described in plain terms.
@@ -100,12 +132,17 @@ export async function handleMessage(from, rawText, channel = 'web') {
   } else if (upper !== 'HELP' && text !== '帮助' && /^[A-Za-z]{1,5}\??$/.test(text) && text.length <= 6) {
     const ticker = upper.replace('?', '');
     const data = await getSignals();
-    const s = data.signals.find((x) => x.ticker === ticker);
+    const result = await makeBrief(zh ? 'zh' : 'en');
+    const s = result.brief.signals.find((x) => x.ticker === ticker);
+    const source = `${zh ? '数据' : 'Data'}: ${zh ? data.labelZh : data.label} (${data.source})`;
+    const explanations = result.via !== 'rule-based-fallback' && (zh ? s?.why_it_matters_zh : s?.why_it_matters_en)
+      ? `\n${zh ? s.why_it_matters_zh : s.why_it_matters_en}\n${zh ? '质疑' : 'Skeptic'}: ${zh ? s.skeptic_rebuttal_zh : s.skeptic_rebuttal_en}`
+      : `\n${zh ? s?.whyZh : s?.why}`;
     reply = s
-      ? `${s.ticker} (${s.company}) — ${s.score}/100 · ${s.direction.toUpperCase()} ${money(s.valueUsd)}\n${zh ? s.whyZh : s.why}\n${zh ? '数据' : 'Data'}: ${zh ? data.labelZh : data.label}`
+      ? `${s.ticker} (${s.company}) — ${s.score}/100 · ${s.action.toUpperCase()} ${money(s.value_usd)}${explanations}\n${source}`
       : zh
-        ? `${ticker} 不在当前信号列表里（${data.labelZh}）。回复 BRIEF 看全部信号。`
-        : `${ticker} is not in the current signal list (${data.label}). Reply BRIEF for all signals.`;
+        ? `${ticker} 不在当前信号列表里（${data.labelZh}；${data.source}）。回复 BRIEF 看全部信号。`
+        : `${ticker} is not in the current signal list (${data.label}; ${data.source}). Reply BRIEF for all signals.`;
   } else if (upper === 'HELP' || text === '帮助') {
     reply = zh
       ? '命令：START 今日简报 · BRIEF 刷新简报 · TICKER? 单票详情 · SUBSCRIBE 订阅（首期为下一工作日 08:00 ET）· STOP 退订（立即生效，不再发送）· HANDOFF 转人工（暂停自动回复）'

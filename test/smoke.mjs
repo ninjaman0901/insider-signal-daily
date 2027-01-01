@@ -1,8 +1,15 @@
 // Smoke test: boots the server on an ephemeral port and exercises every
 // proof endpoint + the conversation flow. Run: npm test
 import assert from 'node:assert';
-import { server } from '../src/server.js';
-import { scoreFilings, parseForm4 } from '../src/sec.js';
+// Smoke tests exercise the deterministic no-key path, never a real provider.
+delete process.env.STEPFUN_API_KEY;
+delete process.env.STEPFUN_MODEL;
+delete process.env.STEPFUN_BASE_URL;
+delete process.env.STEPFUN_REASONING_EFFORT;
+delete process.env.STEPFUN_MAX_SIGNALS;
+delete process.env.STEPFUN_MAX_TOKENS;
+const { server } = await import('../src/server.js');
+const { scoreFilings, parseForm4 } = await import('../src/sec.js');
 
 await new Promise((r) => server.listen(0, r));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -15,12 +22,13 @@ let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log(`ok - ${name}`); };
 
 const health = await get('/api/health');
-check('GET /api/health 200 ok', () => { assert.equal(health.status, 200); assert.equal(health.body.ok, true); });
+check('GET /api/health 200 ok', () => { assert.equal(health.status, 200); assert.equal(health.body.ok, true); assert.equal(health.body.stepfunConfigured, false); });
 
 const brain = await get('/api/brain');
 check('GET /api/brain model + base url, no secret', () => {
-  assert.match(brain.body.baseUrl, /api\.tokenfactory\.nebius\.com/);
-  assert.ok(brain.body.model.length > 3);
+  assert.match(brain.body.baseUrl, /api\.stepfun\.ai\/v1/);
+  assert.equal(brain.body.provider, 'StepFun');
+  assert.equal(brain.body.model, 'step-5');
   assert.ok(!JSON.stringify(brain.body).match(/sk-|Bearer/));
 });
 
@@ -30,7 +38,10 @@ check('GET / companion page with START button', () => {
 });
 
 const start = await post('/api/turns', { from: '+15550001111', text: 'START' });
-check('POST /api/turns START -> brief reply', () => assert.match(start.body.reply, /Insider Signal Daily/));
+check('POST /api/turns START -> brief reply', () => {
+  assert.match(start.body.reply, /Insider Signal Daily/);
+  assert.ok(!JSON.stringify(start.body).match(/sk-|Bearer/));
+});
 
 const sub = await post('/api/turns', { from: '+15550001111', text: 'SUBSCRIBE' });
 check('SUBSCRIBE states first-brief timing', () => assert.match(sub.body.reply, /first scheduled brief is .*08:00 ET/));
@@ -59,6 +70,19 @@ check('POST /webhooks/linq message.received -> reply', () => {
 
 const briefZh = await get('/api/brief?lang=zh');
 check('GET /api/brief?lang=zh Chinese brief', () => assert.match(briefZh.body.text, /信号|简报/));
+check('GET /api/brief uses honest rule fallback without key', () => assert.equal(briefZh.body.via, 'rule-based-fallback'));
+
+const briefJson = await get('/api/brief.json');
+check('GET /api/brief.json deterministic source and enrichment metadata', () => {
+  assert.equal(briefJson.status, 200);
+  assert.ok(briefJson.body.data_source);
+  assert.equal(briefJson.body.ai_enrichment.status, 'not-configured');
+  assert.equal(briefJson.body.ai_enrichment.signals_requested, briefJson.body.signals.length);
+  assert.equal(briefJson.body.ai_enrichment.signals_enriched, 0);
+  assert.deepEqual(Object.keys(briefJson.body.ai_enrichment.drop_reasons).sort(), ['invented-number', 'missing-item', 'name-mismatch', 'over-length']);
+  assert.ok(briefJson.body.signals.every((s) => s.one_line_en && !s.why_it_matters_en));
+  assert.ok(!JSON.stringify(briefJson.body).match(/sk-|Bearer/));
+});
 
 // Scoring unit checks: cluster buy beats routine sale; noise codes dropped.
 const filing = (ticker, insider, roles, code, usd, extra = {}) => ({

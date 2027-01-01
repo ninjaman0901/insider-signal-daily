@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { config } from './config.js';
 import { getSignals } from './sec.js';
 import { buildBrief } from './brief.js';
-import { brainStatus } from './nebius.js';
+import { enrichBrief, stepfunStatus } from './stepfun.js';
 import { handleMessage, lastTurns, makeBrief, subscriberCount } from './agent.js';
 import { parseLinqWebhook, sendLinqReply, verifyLinqSignature } from './linq.js';
 
@@ -36,6 +36,16 @@ const json = (res, code, obj) => {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
   res.end(JSON.stringify(obj, null, 2));
 };
+export function sanitizeLiveError(value) {
+  return String(value)
+    .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/\bsk-[A-Za-z0-9_-]+\b/g, '[redacted]')
+    .replace(/([?&](?:api[_-]?key|token|key|secret|password)=)[^&\s]+/gi, '$1[redacted]')
+    .replace(/https?:\/\/\S+/gi, '[url]')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim().slice(0, 500);
+}
 const readBody = (req) => new Promise((resolve, reject) => {
   const chunks = [];
   req.on('data', (c) => chunks.push(c));
@@ -62,21 +72,27 @@ export const server = http.createServer(async (req, res) => {
         dataSource: data.source, filingsScanned: data.filingsScanned,
         linqConfigured: Boolean(config.linqNumber && config.linqApiKey),
         nebiusConfigured: Boolean(config.nebiusApiKey),
+        stepfunConfigured: Boolean(config.stepfunApiKey),
         subscribers: subscriberCount(),
       });
     }
-    if (req.method === 'GET' && path === '/api/brain') return json(res, 200, brainStatus());
+    if (req.method === 'GET' && path === '/api/brain') return json(res, 200, stepfunStatus());
     if (req.method === 'POST' && path === '/api/brain') {
       const body = JSON.parse(await readBody(req) || '{}');
       const reply = await handleMessage(body.from || 'brain-tester', body.text || 'START', 'web');
-      return json(res, 200, { ...brainStatus(), reply });
+      return json(res, 200, { ...stepfunStatus(), reply });
     }
-    if (req.method === 'GET' && (path === '/api/brief.json' || path === '/brief.json')) return json(res, 200, buildBrief(await getSignals()));
+    if (req.method === 'GET' && (path === '/api/brief.json' || path === '/brief.json')) {
+      const data = await getSignals();
+      const brief = enrichBrief(buildBrief(data));
+      if (data.liveError) brief.live_error = sanitizeLiveError(data.liveError);
+      return json(res, 200, await brief);
+    }
     if (req.method === 'GET' && path === '/api/signals') return json(res, 200, await getSignals());
     if (req.method === 'GET' && path === '/api/brief') {
       const lang = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
       const brief = await makeBrief(lang);
-      return json(res, 200, { lang, via: brief.via, latencyMs: brief.latencyMs ?? null, text: brief.text, dataSource: brief.data.source });
+      return json(res, 200, { lang, via: brief.via, fallbackReason: brief.fallbackReason ?? null, latencyMs: brief.latencyMs ?? null, text: brief.text, dataSource: brief.data.source });
     }
     if (req.method === 'GET' && path === '/api/turns') {
       return json(res, 200, { turns: lastTurns(5).map((t) => ({ ...t, from: String(t.from).replace(/\+?\d[\d\s-]{6,}\d/g, '[redacted]').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[redacted]') })) });
@@ -108,6 +124,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   server.listen(config.port, () => {
     console.log(`Insider Signal Daily v2 on http://localhost:${config.port}`);
     console.log(`Linq number: ${config.linqNumber || '(unset — placeholder START button)'}`);
-    console.log(`Brain: ${brainStatus().mode} · model ${config.nebiusModel} · ${config.nebiusBaseUrl}`);
+    console.log(`Brain: ${stepfunStatus().mode} · model ${config.stepfunModel} · ${config.stepfunBaseUrl}`);
   });
 }

@@ -8,7 +8,16 @@ export const config = {
   linqWebhookSecret: process.env.LINQ_WEBHOOK_SECRET || '',
   linqApiBase: (process.env.LINQ_API_BASE || 'https://api.linqapp.com/api/partner/v3').replace(/\/$/, ''),
 
-  // Nebius Token Factory (OpenAI-compatible)
+  // StepFun Step 5 (OpenAI-compatible). Primary AI provider; key is environment-only.
+  stepfunApiKey: process.env.STEPFUN_API_KEY || '',
+  stepfunModel: process.env.STEPFUN_MODEL || 'step-5',
+  stepfunBaseUrl: (process.env.STEPFUN_BASE_URL || 'https://api.stepfun.ai/v1').replace(/\/$/, ''),
+  stepfunReasoningEffort: process.env.STEPFUN_REASONING_EFFORT || 'medium',
+  stepfunMaxSignals: Number(process.env.STEPFUN_MAX_SIGNALS || 5),
+  stepfunMaxTokens: Number(process.env.STEPFUN_MAX_TOKENS || 2000),
+
+  // Nebius Token Factory (OpenAI-compatible) — retained as history only.
+  // The runtime rewrite path is retired; StepFun is the primary provider.
   // Base URL: https://api.tokenfactory.nebius.com/v1
   nebiusApiKey: process.env.NEBIUS_API_KEY || '',
   nebiusModel: process.env.NEBIUS_MODEL || 'Qwen/Qwen3-30B-A3B-Instruct-2507',
