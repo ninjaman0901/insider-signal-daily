@@ -19,10 +19,23 @@ export function stepfunStatus() {
 }
 
 function failure(error) {
+  const type = error.status?.startsWith('fallback-http-')
+    ? error.status.replace('fallback-', '')
+    : error.status === 'fallback-timeout' ? 'timeout'
+      : error.status === 'fallback-parse-error' ? 'parse' : 'network';
   return {
     status: error.status || 'fallback-parse-error',
     error: error.publicMessage || 'StepFun request failed',
+    type,
   };
+}
+
+function retryAfterMs(value) {
+  if (!value) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
 }
 
 // Returns { content, latencyMs, usage, model }; throws a safe classified error.
@@ -51,6 +64,9 @@ export async function stepfunChat(messages, { maxTokens = config.stepfunMaxToken
     if (!res.ok) {
       const err = new Error(`StepFun HTTP ${res.status}`);
       err.status = `fallback-http-${res.status}`;
+      if (res.status === 429 || res.status >= 500) {
+        err.retryAfterMs = Math.min(10_000, retryAfterMs(res.headers?.get?.('retry-after')));
+      }
       throw err;
     }
     const json = await res.json();
@@ -68,7 +84,9 @@ export async function stepfunChat(messages, { maxTokens = config.stepfunMaxToken
     lastCall = { at: new Date().toISOString(), latencyMs: result.latencyMs, model: result.model, usage: result.usage, ok: true };
     return result;
   } catch (err) {
-    const status = err.status || (err.name === 'TimeoutError' || err.name === 'AbortError' ? 'fallback-timeout' : 'fallback-parse-error');
+    const parseFailure = err instanceof SyntaxError || /returned no content/i.test(String(err.message));
+    const status = err.status || (err.name === 'TimeoutError' || err.name === 'AbortError'
+      ? 'fallback-timeout' : parseFailure ? 'fallback-parse-error' : 'fallback-network-error');
     err.status = status;
     err.publicMessage = status === 'not-configured' ? 'STEPFUN_API_KEY is not configured' : `StepFun ${status}`;
     lastCall = { at: new Date().toISOString(), latencyMs: Date.now() - started, model: config.stepfunModel, usage: { prompt_tokens: 0, completion_tokens: 0 }, ok: false, error: err.publicMessage };
@@ -104,8 +122,18 @@ function parseArray(content) {
   let text = content.trim();
   const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   if (fence) text = fence[1].trim();
-  const parsed = JSON.parse(text);
-  if (!Array.isArray(parsed)) throw new Error('StepFun response is not an array');
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (err) {
+    err.status = 'fallback-parse-error';
+    throw err;
+  }
+  if (!Array.isArray(parsed)) {
+    const err = new Error('StepFun response is not an array');
+    err.status = 'fallback-parse-error';
+    throw err;
+  }
   return parsed;
 }
 
@@ -131,16 +159,17 @@ function metadata(status, extra = {}) {
     generated_at: new Date().toISOString(), latency_ms: 0,
     usage: { prompt_tokens: 0, completion_tokens: 0 },
     signals_requested: 0, signals_enriched: 0,
+    attempts: 0,
     drop_reasons: { 'missing-item': 0, 'name-mismatch': 0, 'invented-number': 0, 'over-length': 0 },
     ...extra,
   };
 }
 
-async function requestBatch(entries, strict = false) {
+async function requestBatch(entries, retryNumber = 0) {
   const selected = entries.map((entry) => entry.signal);
   const prompt = promptFor(selected);
-  const reminder = strict
-    ? '\nSTRICT RETRY: Return exactly one item for every supplied signal, in the same order. Copy ticker and insider_name exactly. Explanation fields must contain no numerals, amounts, percentages, or share counts, and must satisfy every length limit.'
+  const reminder = retryNumber
+    ? `\nSTRICT RETRY ${retryNumber} OF 2: Return exactly ${selected.length} JSON items, one for every supplied signal, in the same order. Copy ticker and insider_name exactly. Explanation fields must contain no numerals, digits, currency amounts, percentages, or share counts, and must satisfy every length limit.`
     : '';
   const result = await stepfunChat([
     { role: 'system', content: prompt.system + reminder },
@@ -183,26 +212,47 @@ async function requestBatch(entries, strict = false) {
 }
 
 async function requestEnrichment(entries) {
-  const first = await requestBatch(entries);
-  const enriched = new Map(first.enriched);
-  const reasons = new Map(first.reasons);
-  let latencyMs = first.latencyMs;
-  let usage = { ...first.usage };
-  if (reasons.size) {
-    const retryEntries = entries.filter((entry) => reasons.has(entry.index));
+  const enriched = new Map();
+  const reasons = new Map();
+  const backoffMs = [2000, 5000];
+  let pending = entries;
+  let latencyMs = 0;
+  let usage = { prompt_tokens: 0, completion_tokens: 0 };
+  let attempts = 0;
+  let lastError = null;
+  let retryError = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    attempts++;
+    const started = Date.now();
     try {
-      const retry = await requestBatch(retryEntries, true);
-      latencyMs += retry.latencyMs;
-      usage = { prompt_tokens: usage.prompt_tokens + retry.usage.prompt_tokens, completion_tokens: usage.completion_tokens + retry.usage.completion_tokens };
-      for (const [index] of retry.enriched) reasons.delete(index);
-      for (const [index, text] of retry.enriched) enriched.set(index, text);
-      for (const [index, reason] of retry.reasons) reasons.set(index, reason);
+      const batch = await requestBatch(pending, attempt);
+      latencyMs += batch.latencyMs;
+      usage = { prompt_tokens: usage.prompt_tokens + batch.usage.prompt_tokens, completion_tokens: usage.completion_tokens + batch.usage.completion_tokens };
+      for (const [index] of batch.enriched) reasons.delete(index);
+      for (const [index, text] of batch.enriched) enriched.set(index, text);
+      for (const [index, reason] of batch.reasons) reasons.set(index, reason);
+      pending = entries.filter((entry) => reasons.has(entry.index));
+      lastError = null;
+      retryError = null;
+      if (!pending.length) break;
     } catch (err) {
-      if (!enriched.size) throw err;
-      return { enriched, reasons, latencyMs, usage, retryError: failure(err) };
+      latencyMs += Date.now() - started;
+      lastError = err;
+      retryError = failure(err);
+      if (err.status === 'not-configured' || attempt === 2) {
+        if (!enriched.size) { err.attempts = attempts; throw err; }
+        break;
+      }
+    }
+    if (attempt < 2) {
+      const jitter = Math.floor(Math.random() * 250);
+      const delay = lastError?.retryAfterMs
+        ? Math.min(10_000, Math.max(backoffMs[attempt], lastError.retryAfterMs) + jitter)
+        : backoffMs[attempt] + jitter;
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
-  return { enriched, reasons, latencyMs, usage };
+  return { enriched, reasons, latencyMs, usage, attempts, retryError };
 }
 
 export async function enrichBrief(brief) {
@@ -231,13 +281,14 @@ export async function enrichBrief(brief) {
       result.enrichment = metadata(status, {
         latency_ms: result.latencyMs, usage: result.usage,
         signals_requested: selected.length, signals_enriched: result.enriched.size,
-        drop_reasons, ...(result.retryError ? { retry_error: result.retryError.error } : {}),
+        attempts: result.attempts, drop_reasons,
+        ...(result.retryError ? { retry_error: result.retryError.error, retry_error_type: result.retryError.type } : {}),
       });
       cache.set(key, { at: Date.now(), enrichment: result.enrichment, signals: result.enriched });
       return result;
     }).catch((err) => {
       const reason = failure(err);
-      const result = { enrichment: metadata(reason.status, { error: reason.error, signals_requested: selected.length }), enriched: new Map() };
+      const result = { enrichment: metadata(reason.status, { error: reason.error, signals_requested: selected.length, attempts: err.attempts || 0, retry_error_type: reason.type }), enriched: new Map() };
       cache.set(key, { at: Date.now(), enrichment: result.enrichment, signals: result.enriched });
       return result;
     })

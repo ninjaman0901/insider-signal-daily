@@ -38,6 +38,9 @@ const page = await (await fetch(base + '/')).text();
 check('GET / companion page with START button', () => {
   assert.match(page, /START/); assert.match(page, /Insider Signal Daily/);
   assert.match(page, /brain\.provider/); assert.match(page, /no model configured/);
+  assert.match(page, /class="stat-strip"/);
+  assert.match(page, /View brief\.json/);
+  assert.match(page, /class="proof-links"/);
   assert.doesNotMatch(page, /Nebius Token Factory|Nebius power-up/);
   if (page.includes('<article class="signal">')) {
     assert.match(page, /AI explanations unavailable — rule-based brief/);

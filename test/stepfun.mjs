@@ -20,6 +20,15 @@ const { config } = await import('../src/config.js');
 const { handleMessage } = await import('../src/agent.js');
 const { server, sanitizeLiveError } = await import('../src/server.js');
 const originalFetch = globalThis.fetch;
+const originalSetTimeout = globalThis.setTimeout;
+const backoffDelays = [];
+globalThis.setTimeout = (callback, delay, ...args) => {
+  if (delay >= 2000) {
+    backoffDelays.push(delay);
+    return originalSetTimeout(callback, 0, ...args);
+  }
+  return originalSetTimeout(callback, delay, ...args);
+};
 let calls = 0;
 let requests = [];
 let handler;
@@ -109,10 +118,11 @@ try {
   const badgeText = vm.runInNewContext(`${badgeSource}; brainBadgeText;`);
   check('homepage badge uses actual provider, model, latency, and honest fallback', () => {
     assert.match(badgeText(stepfunStatus()), /step-5 via StepFun · last call \d+ ms/);
-    assert.equal(badgeText({ configured: true, provider: 'Custom Provider', model: 'custom-model', lastCall: { ok: true, latencyMs: 4081 } }), '🧠 custom-model via Custom Provider · last call 4081 ms');
-    assert.equal(badgeText({ configured: true, provider: 'Custom Provider', model: 'custom-model', lastCall: { ok: false, latencyMs: 123 } }), '🧠 custom-model via Custom Provider · last call failed 123 ms');
-    assert.equal(badgeText({ configured: false, provider: 'Unused Provider', model: 'unused-model' }), '🧠 rule-based fallback (no model configured)');
+    assert.equal(badgeText({ configured: true, provider: 'Custom Provider', model: 'custom-model', lastCall: { ok: true, latencyMs: 4081 } }), 'custom-model via Custom Provider · last call 4081 ms');
+    assert.equal(badgeText({ configured: true, provider: 'Custom Provider', model: 'custom-model', lastCall: { ok: false, latencyMs: 123 } }), 'custom-model via Custom Provider · last call failed 123 ms');
+    assert.equal(badgeText({ configured: false, provider: 'Unused Provider', model: 'unused-model' }), 'rule-based fallback (no model configured)');
     assert.doesNotMatch(page, /Nebius Token Factory|Nebius power-up/);
+    assert.doesNotMatch(page, /🧠|📡|🗂/);
   });
 
   brief = fixture(1);
@@ -175,10 +185,12 @@ try {
     assert.equal(retried.ai_enrichment.status, 'enriched');
     assert.equal(retried.ai_enrichment.signals_requested, 3);
     assert.equal(retried.ai_enrichment.signals_enriched, 3);
+    assert.equal(retried.ai_enrichment.attempts, 2);
     assert.deepEqual(retried.ai_enrichment.drop_reasons, { 'missing-item': 0, 'name-mismatch': 0, 'invented-number': 0, 'over-length': 0 });
     const retryPayload = JSON.parse(requests.at(-1).body.messages[1].content);
     assert.deepEqual(retryPayload.signals.map((s) => s.ticker), ['T1', 'T2']);
-    assert.match(requests.at(-1).body.messages[0].content, /STRICT RETRY/);
+    assert.match(requests.at(-1).body.messages[0].content, /STRICT RETRY 1 OF 2/);
+    assert.match(requests.at(-1).body.messages[0].content, /exactly 2 JSON items/);
     assert.deepEqual(retried.ai_enrichment.usage, { prompt_tokens: 22, completion_tokens: 44 });
   });
 
@@ -208,10 +220,11 @@ try {
   handler = respond(dropItems);
   const partial = await enrichBrief(brief);
   check('drop reasons count final causes and incomplete coverage is partial-enriched', () => {
-    assert.equal(calls - beforeDrops, 2);
+    assert.equal(calls - beforeDrops, 3);
     assert.equal(partial.ai_enrichment.status, 'partial-enriched');
     assert.equal(partial.ai_enrichment.signals_requested, 5);
     assert.equal(partial.ai_enrichment.signals_enriched, 1);
+    assert.equal(partial.ai_enrichment.attempts, 3);
     assert.deepEqual(partial.ai_enrichment.drop_reasons, { 'missing-item': 1, 'name-mismatch': 1, 'invented-number': 1, 'over-length': 1 });
     assert.ok(partial.signals.every((signal) => signal.one_line_en));
   });
@@ -221,25 +234,99 @@ try {
     assert.equal((cards.match(/Why it matters/g) || []).length, 1);
     assert.equal((cards.match(/Skeptic/g) || []).length, 1);
     assert.equal((cards.match(/class="one-line"/g) || []).length, 5);
+    assert.match(cards, /class="score-ring"/);
+    assert.match(cards, /class="signal-meta"/);
+  });
+
+  brief = fixture(2);
+  brief.signals.forEach((signal, index) => { signal.score = 80 - index; });
+  const beforeNetwork = calls;
+  backoffDelays.length = 0;
+  let networkAttempts = 0;
+  handler = (options) => {
+    networkAttempts++;
+    if (networkAttempts === 1) throw new TypeError('simulated network failure');
+    const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
+    return { ok:true, status:200, json:async () => ({ choices:[{ message:{ content:JSON.stringify(payload.signals.map((signal) => answer(signal))) } }], usage:{ prompt_tokens:4, completion_tokens:5 } }) };
+  };
+  const networkRecovered = await enrichBrief(brief);
+  check('network failure retries with backoff then merges successful explanations', () => {
+    assert.equal(calls - beforeNetwork, 2);
+    assert.equal(networkRecovered.ai_enrichment.status, 'enriched');
+    assert.equal(networkRecovered.ai_enrichment.attempts, 2);
+    assert.equal(backoffDelays.length, 1);
+    assert.ok(backoffDelays[0] >= 2000 && backoffDelays[0] < 2250);
+  });
+
+  brief = fixture(1);
+  brief.signals[0].score = 81;
+  const beforeRateLimit = calls;
+  backoffDelays.length = 0;
+  let rateLimitAttempts = 0;
+  handler = () => {
+    rateLimitAttempts++;
+    return rateLimitAttempts === 1
+      ? { ok:false, status:429, headers:{ get:() => '7' } }
+      : { ok:true, status:200, json:async () => ({ choices:[{ message:{ content:JSON.stringify([answer(brief.signals[0])]) } }], usage:{ prompt_tokens:4, completion_tokens:5 } }) };
+  };
+  const rateLimitRecovered = await enrichBrief(brief);
+  check('HTTP 429 respects Retry-After, caps delay, and recovers', () => {
+    assert.equal(calls - beforeRateLimit, 2);
+    assert.equal(rateLimitRecovered.ai_enrichment.status, 'enriched');
+    assert.equal(rateLimitRecovered.ai_enrichment.attempts, 2);
+    assert.equal(backoffDelays.length, 1);
+    assert.ok(backoffDelays[0] >= 7000 && backoffDelays[0] <= 10000);
+  });
+
+  brief = fixture(3);
+  brief.signals.forEach((signal, index) => { signal.score = 82 + index; });
+  const beforeAllFail = calls;
+  let allFailAttempts = 0;
+  handler = () => {
+    allFailAttempts++;
+    if (allFailAttempts > 1) throw new TypeError('simulated persistent network failure');
+    return { ok:true, status:200, json:async () => ({ choices:[{ message:{ content:JSON.stringify([answer(brief.signals[0])]) } }], usage:{ prompt_tokens:4, completion_tokens:5 } }) };
+  };
+  const allFailed = await enrichBrief(brief);
+  check('all retries failing keeps partial deterministic output with sanitized error type', () => {
+    assert.equal(calls - beforeAllFail, 3);
+    assert.equal(allFailed.ai_enrichment.status, 'partial-enriched');
+    assert.equal(allFailed.ai_enrichment.signals_enriched, 1);
+    assert.equal(allFailed.ai_enrichment.attempts, 3);
+    assert.equal(allFailed.ai_enrichment.retry_error_type, 'network');
+    assert.doesNotMatch(allFailed.ai_enrichment.retry_error, /Bearer|sk-|simulated/);
+    assert.ok(allFailed.signals.slice(1).every((signal) => signal.one_line_en && !signal.why_it_matters_en));
   });
 
   brief = fixture(1);
   brief.signals[0].score = 74;
   handler = () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'not json' } }] }) });
   const parseError = await enrichBrief(brief);
-  check('parse failure has explicit fallback status', () => assert.equal(parseError.ai_enrichment.status, 'fallback-parse-error'));
+  check('parse failure has explicit fallback status and type', () => {
+    assert.equal(parseError.ai_enrichment.status, 'fallback-parse-error');
+    assert.equal(parseError.ai_enrichment.retry_error_type, 'parse');
+    assert.equal(parseError.ai_enrichment.attempts, 3);
+  });
 
   brief = fixture(1);
   brief.signals[0].score = 75;
   handler = () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); };
   const timeout = await enrichBrief(brief);
-  check('timeout has explicit fallback status', () => assert.equal(timeout.ai_enrichment.status, 'fallback-timeout'));
+  check('timeout has explicit fallback status and type', () => {
+    assert.equal(timeout.ai_enrichment.status, 'fallback-timeout');
+    assert.equal(timeout.ai_enrichment.retry_error_type, 'timeout');
+    assert.equal(timeout.ai_enrichment.attempts, 3);
+  });
 
   brief = fixture(1);
   brief.signals[0].score = 76;
   handler = () => ({ ok: false, status: 429 });
   const httpError = await enrichBrief(brief);
-  check('HTTP failure has explicit fallback status', () => assert.equal(httpError.ai_enrichment.status, 'fallback-http-429'));
+  check('HTTP failure has explicit fallback status and type', () => {
+    assert.equal(httpError.ai_enrichment.status, 'fallback-http-429');
+    assert.equal(httpError.ai_enrichment.retry_error_type, 'http-429');
+    assert.equal(httpError.ai_enrichment.attempts, 3);
+  });
 
   await new Promise((resolve) => setTimeout(resolve, 60));
   brief = fixture(1);
@@ -309,6 +396,8 @@ try {
     assert.match(firstCard, /lang="zh-CN"/);
     assert.doesNotMatch(firstCard, /<details/, 'first signal explanations are visible without interaction');
     assert.match(homepage, /class="explanations"/);
+    assert.match(homepage, /class="score-ring"/);
+    assert.match(homepage, /class="stat-strip"/);
     assert.match(homepage, /Data:.*filings scanned/);
   });
   check('live_error sanitizer redacts URLs, credentials, email, and control characters', () => {
@@ -324,5 +413,6 @@ try {
   server.close();
 } finally {
   globalThis.fetch = originalFetch;
+  globalThis.setTimeout = originalSetTimeout;
 }
 console.log(`\n${passed} StepFun checks passed`);

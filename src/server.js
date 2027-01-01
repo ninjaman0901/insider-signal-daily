@@ -14,7 +14,7 @@ import { config } from './config.js';
 import { getSignals } from './sec.js';
 import { buildBrief } from './brief.js';
 import { enrichBrief, stepfunStatus } from './stepfun.js';
-import { renderSignalCards } from './home.js';
+import { renderHomeStats, renderSignalCards } from './home.js';
 import { handleMessage, lastTurns, makeBrief, subscriberCount } from './agent.js';
 import { parseLinqWebhook, sendLinqReply, verifyLinqSignature } from './linq.js';
 
@@ -28,16 +28,20 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
 
 function renderPage(data, brief) {
   const start = config.linqNumber
-    ? `<a class="start" href="sms:${config.linqNumber}?&body=START">💬 START — text us on iMessage</a>`
-    : `<a class="start disabled" aria-disabled="true">💬 START on iMessage — number coming soon</a>`;
+    ? `<a class="start" href="sms:${config.linqNumber}?&body=START"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3.5h10v7H8l-3.5 3v-3H3v-7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>START on iMessage</a>`
+    : `<a class="start disabled" aria-disabled="true">START on iMessage — coming soon</a>`;
   const note = config.linqNumber
     ? `Opens Messages addressed to ${config.linqNumber} with START pre-filled. First brief arrives in the thread immediately; subscribe for Mon–Fri 08:00 ET. Reply STOP any time to opt out, HANDOFF for a human.`
     : 'Linq number not configured yet (set LINQ_NUMBER) — the button activates automatically once the sandbox line is provisioned. The web demo below runs the same agent.';
   const dataBadge = data.source === 'live-edgar'
-    ? `📡 live EDGAR · ${brief.scanned_count} filings`
-    : `🗂 snapshot ${escapeHtml(data.asOf || brief.date)}`;
+    ? `<svg viewBox="0 0 12 12" aria-hidden="true"><circle class="status-dot" cx="6" cy="6" r="3" style="fill:var(--buy)"/></svg>live EDGAR · ${brief.scanned_count} filings`
+    : `<svg viewBox="0 0 12 12" aria-hidden="true"><circle class="status-dot" cx="6" cy="6" r="3"/></svg>snapshot ${escapeHtml(data.asOf || brief.date)}`;
   const source = `<p class="sub data-source">Data: ${escapeHtml(brief.data_source)} · ${escapeHtml(brief.scanned_count)} filings scanned</p>`;
+  const eyebrow = data.source === 'live-edgar' ? 'SEC FORM 4 · LIVE' : 'SEC FORM 4 · SNAPSHOT';
   return pageTemplate.replace('<!--START_BUTTON-->', start)
+    .replace('<!--HERO_CTA-->', start)
+    .replace('<!--HERO_EYEBROW-->', eyebrow)
+    .replace('<!--STATS-->', renderHomeStats(brief))
     .replace('<p class="note" id="start-note"></p>', `<p class="note" id="start-note">${note}</p>`)
     .replace('<span class="badge" id="data-badge">data: loading…</span>', `<span class="badge" id="data-badge">${dataBadge}</span>`)
     .replace('<div id="signals">Loading live SEC EDGAR Form 4 feed…</div>', `<div id="signals">${source}${renderSignalCards(brief)}</div>`);
