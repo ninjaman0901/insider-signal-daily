@@ -6,6 +6,7 @@
 // Dec 11 2026 snapshot (src/snapshot.js).
 import { config } from './config.js';
 import { SNAPSHOT } from './snapshot.js';
+import { formatUsd } from './format.js';
 
 const headers = { 'user-agent': config.secUserAgent, accept: 'application/json, text/xml, */*' };
 let cache = null; // { at, data }
@@ -97,18 +98,19 @@ export function scoreFilings(filings) {
     if (isBuy && people.length >= 2) score += 12 + Math.min(10, (people.length - 2) * 5); // cluster
     if (!isBuy) score = Math.min(score, 45); // sales are weak signal
     score = Math.round(Math.max(5, Math.min(97, score)));
+    const roundedTotal = Math.round(total);
     const names = people.map((p) => `${p.name}${p.roles.length ? ` (${p.roles.join(', ')})` : ''}`);
     signals.push({
       ticker: g.ticker, company: g.company, score,
-      valueUsd: Math.round(total), direction: isBuy ? 'buy' : 'sell',
+      valueUsd: roundedTotal, direction: isBuy ? 'buy' : 'sell',
       insiders: names, roles: [...new Set(people.flatMap((p) => p.roles))],
       people: people.map((p) => ({ name: p.name, roles: p.roles, shares: Math.round(p.shares), price: p.shares ? +(p.usd / p.shares).toFixed(4) : 0, valueUsd: Math.round(p.usd) })),
       why: isBuy
-        ? `${people.length > 1 ? `Cluster buy: ${people.length} insiders` : 'Open-market buy'} totalling $${(total / 1e6).toFixed(2)}M (${names.join('; ')}).`
-        : `Open-market sale of $${(total / 1e6).toFixed(2)}M (${names.join('; ')}) — sales are a weaker signal than buys.`,
+        ? `${people.length > 1 ? `Cluster buy: ${people.length} insiders` : 'Open-market buy'} totalling ${formatUsd(roundedTotal)} (${names.join('; ')}).`
+        : `Open-market sale of ${formatUsd(roundedTotal)} (${names.join('; ')}) — sales are a weaker signal than buys.`,
       whyZh: isBuy
-        ? `${people.length > 1 ? `${people.length} 名内部人集中买入` : '公开市场买入'}，合计 $${(total / 1e6).toFixed(2)}M（${names.join('；')}）。`
-        : `公开市场卖出 $${(total / 1e6).toFixed(2)}M（${names.join('；')}）——卖出信号弱于买入。`,
+        ? `${people.length > 1 ? `${people.length} 名内部人集中买入` : '公开市场买入'}，合计 ${formatUsd(roundedTotal)}（${names.join('；')}）。`
+        : `公开市场卖出 ${formatUsd(roundedTotal)}（${names.join('；')}）——卖出信号弱于买入。`,
     });
   }
   return signals.sort((a, b) => b.score - a.score).slice(0, 8);

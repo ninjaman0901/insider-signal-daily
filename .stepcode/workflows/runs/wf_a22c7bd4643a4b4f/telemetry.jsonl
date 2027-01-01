@@ -1,0 +1,6 @@
+{"schemaVersion":1,"event":"workflow_started","runId":"wf_a22c7bd4643a4b4f","createdAt":1798795320087,"properties":{"phase_count":0}}
+{"schemaVersion":1,"event":"workflow_agent_started","runId":"wf_a22c7bd4643a4b4f","createdAt":1798795320102,"properties":{"label_length":14,"phase_length":0}}
+{"schemaVersion":1,"event":"workflow_agent_started","runId":"wf_a22c7bd4643a4b4f","createdAt":1798795320103,"properties":{"label_length":16,"phase_length":0}}
+{"schemaVersion":1,"event":"workflow_agent_finished","runId":"wf_a22c7bd4643a4b4f","createdAt":1798795366359,"properties":{"status":"completed","cached":false,"token_count":50040}}
+{"schemaVersion":1,"event":"workflow_agent_finished","runId":"wf_a22c7bd4643a4b4f","createdAt":1798795387304,"properties":{"status":"completed","cached":false,"token_count":53749}}
+{"schemaVersion":1,"event":"workflow_finished","runId":"wf_a22c7bd4643a4b4f","createdAt":1798795387306,"properties":{"status":"completed","agent_count":2,"cache_hits":0,"spent_tokens":103789}}

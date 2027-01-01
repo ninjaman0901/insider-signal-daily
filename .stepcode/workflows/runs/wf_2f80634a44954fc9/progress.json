@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_2f80634a44954fc9",
+  "name": "inline",
+  "status": "completed",
+  "concurrency": {
+    "requested": 1,
+    "ceiling": 14,
+    "limit": 1,
+    "cap": 1,
+    "sharedActive": 0
+  },
+  "startedAt": 1798795888248,
+  "updatedAt": 1798796046648,
+  "agents": [
+    {
+      "id": "wf_2f80634a44954fc9-1",
+      "label": "Final completeness critic",
+      "task": "Final read-only completeness review of /home/baiwo/insider-signal-daily for polish v2. Inspect the final diff and tests. Verify: split hero uses only real top signal and is not duplicated in the list;",
+      "status": "completed",
+      "startedAt": 1798795888260,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798796046645,
+      "usageTokens": 140215
+    }
+  ],
+  "completedAgents": 1,
+  "totalAgents": 1,
+  "spentTokens": 140215,
+  "message": "Workflow completed",
+  "taskFailures": []
+}

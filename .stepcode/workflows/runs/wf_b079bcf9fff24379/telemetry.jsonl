@@ -1,0 +1,4 @@
+{"schemaVersion":1,"event":"workflow_started","runId":"wf_b079bcf9fff24379","createdAt":1798796280447,"properties":{"phase_count":0}}
+{"schemaVersion":1,"event":"workflow_agent_started","runId":"wf_b079bcf9fff24379","createdAt":1798796280453,"properties":{"label_length":23,"phase_length":0}}
+{"schemaVersion":1,"event":"workflow_agent_finished","runId":"wf_b079bcf9fff24379","createdAt":1798796306595,"properties":{"status":"completed","cached":false,"token_count":38501}}
+{"schemaVersion":1,"event":"workflow_finished","runId":"wf_b079bcf9fff24379","createdAt":1798796306597,"properties":{"status":"completed","agent_count":1,"cache_hits":0,"spent_tokens":38501}}

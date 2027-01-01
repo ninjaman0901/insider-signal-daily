@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_c9ea68ea44cf45e5",
+  "name": "inline",
+  "status": "failed",
+  "concurrency": {
+    "requested": 4,
+    "ceiling": 14,
+    "limit": 4,
+    "cap": 4,
+    "sharedActive": 0
+  },
+  "startedAt": 1798795034788,
+  "updatedAt": 1798795034801,
+  "agents": [],
+  "completedAgents": 0,
+  "totalAgents": 0,
+  "spentTokens": 0,
+  "message": "Workflow finished with 0 failed nodes and 4 failed callbacks",
+  "taskFailures": [
+    {
+      "primitive": "parallel",
+      "index": 0,
+      "message": "Error: options.readOnly.map is not a function. (In 'options.readOnly.map((item) => item.trim())', 'options.readOnly.map' is undefined)"
+    },
+    {
+      "primitive": "parallel",
+      "index": 1,
+      "message": "Error: options.readOnly.map is not a function. (In 'options.readOnly.map((item) => item.trim())', 'options.readOnly.map' is undefined)"
+    },
+    {
+      "primitive": "parallel",
+      "index": 2,
+      "message": "Error: options.readOnly.map is not a function. (In 'options.readOnly.map((item) => item.trim())', 'options.readOnly.map' is undefined)"
+    },
+    {
+      "primitive": "parallel",
+      "index": 3,
+      "message": "Error: options.readOnly.map is not a function. (In 'options.readOnly.map((item) => item.trim())', 'options.readOnly.map' is undefined)"
+    }
+  ]
+}

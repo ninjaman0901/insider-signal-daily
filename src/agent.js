@@ -4,6 +4,7 @@
 import { getSignals } from './sec.js';
 import { buildBrief } from './brief.js';
 import { enrichBrief, stepfunStatus } from './stepfun.js';
+import { formatUsd } from './format.js';
 
 export const turns = []; // {id, at, from, role: 'user'|'agent', text, channel}
 const subscribers = new Map(); // from -> {lang, time, since, handoff}
@@ -17,7 +18,7 @@ export function recordTurn(from, role, text, channel = 'web') {
 }
 export const lastTurns = (n = 50) => turns.slice(-n); // oldest first
 
-const money = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}K`);
+const money = formatUsd;
 
 export function ruleBrief(data, lang = 'en') {
   const zh = lang === 'zh';

@@ -15,6 +15,12 @@ const { scoreFilings, parseForm4 } = await import('../src/sec.js');
 
 await new Promise((r) => server.listen(0, r));
 const base = `http://127.0.0.1:${server.address().port}`;
+const originalFetch = globalThis.fetch;
+globalThis.fetch = (url, options) => {
+  const target = String(url);
+  if (target.startsWith('http://127.0.0.1:') || target.startsWith('http://localhost:')) return originalFetch(url, options);
+  return Promise.reject(new TypeError('SEC network disabled in smoke test'));
+};
 const get = async (p) => { const r = await fetch(base + p); return { status: r.status, body: await r.json() }; };
 const post = async (p, obj) => {
   const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj) });
@@ -41,8 +47,11 @@ check('GET / companion page with START button', () => {
   assert.match(page, /class="stat-strip"/);
   assert.match(page, /View brief\.json/);
   assert.match(page, /class="proof-links"/);
+  assert.match(page, /class="hero-signal"/);
+  assert.match(page, /data-count="/);
+  assert.match(page, /aria-valuenow="/);
   assert.doesNotMatch(page, /Nebius Token Factory|Nebius power-up/);
-  if (page.includes('<article class="signal">')) {
+  if (page.includes('<article class="signal"')) {
     assert.match(page, /AI explanations unavailable — rule-based brief/);
     assert.doesNotMatch(page, /class="explanations"/);
   } else {
@@ -51,14 +60,16 @@ check('GET / companion page with START button', () => {
 });
 
 const fallbackBrief = buildBrief({ source: 'snapshot', filingsScanned: 1, signals: [{
-  ticker: 'TEST', company: 'Test Co', score: 50, valueUsd: 100, direction: 'buy', roles: ['CEO'],
-  people: [{ name: 'Test Insider', roles: ['CEO'], shares: 1, price: 100, valueUsd: 100 }],
+  ticker: 'TEST', company: 'Test Co', score: 50, valueUsd: 590, direction: 'buy', roles: ['CEO'],
+  people: [{ name: 'Test Insider', roles: ['CEO'], shares: 1, price: 590, valueUsd: 590 }],
 }] });
 fallbackBrief.ai_enrichment = { status: 'not-configured' };
 const fallbackCards = renderSignalCards(fallbackBrief);
 check('homepage fallback cards keep deterministic one-liner and never invent explanations', () => {
   assert.match(fallbackCards, /AI explanations unavailable — rule-based brief/);
   assert.match(fallbackCards, /Test Insider/);
+  assert.match(fallbackCards, /<b>\$590<\/b> value/);
+  assert.doesNotMatch(fallbackCards, /\$0\.00M|\$1K/);
   assert.doesNotMatch(fallbackCards, /Why it matters|Skeptic|class="explanations"/);
 });
 const zeroCards = renderSignalCards(buildBrief({ source: 'snapshot', filingsScanned: 0, signals: [] }));
@@ -150,4 +161,5 @@ check('parseForm4 extracts ticker/insider/txn', () => {
 
 console.log(`\n${passed} checks passed`);
 server.close();
+globalThis.fetch = originalFetch;
 process.exit(0);

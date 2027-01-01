@@ -1,0 +1,2 @@
+{"schemaVersion":1,"event":"workflow_started","runId":"wf_59b6bd311c2242ed","createdAt":1798795005971,"properties":{"phase_count":0}}
+{"schemaVersion":1,"event":"workflow_finished","runId":"wf_59b6bd311c2242ed","createdAt":1798795006039,"properties":{"status":"failed","agent_count":0,"cache_hits":0,"spent_tokens":0}}

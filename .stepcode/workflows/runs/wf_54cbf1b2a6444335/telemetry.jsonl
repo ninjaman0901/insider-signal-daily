@@ -1,0 +1,10 @@
+{"schemaVersion":1,"event":"workflow_started","runId":"wf_54cbf1b2a6444335","createdAt":1798795042596,"properties":{"phase_count":0}}
+{"schemaVersion":1,"event":"workflow_agent_started","runId":"wf_54cbf1b2a6444335","createdAt":1798795042603,"properties":{"label_length":8,"phase_length":0}}
+{"schemaVersion":1,"event":"workflow_agent_started","runId":"wf_54cbf1b2a6444335","createdAt":1798795042612,"properties":{"label_length":20,"phase_length":0}}
+{"schemaVersion":1,"event":"workflow_agent_started","runId":"wf_54cbf1b2a6444335","createdAt":1798795042615,"properties":{"label_length":18,"phase_length":0}}
+{"schemaVersion":1,"event":"workflow_agent_started","runId":"wf_54cbf1b2a6444335","createdAt":1798795042616,"properties":{"label_length":18,"phase_length":0}}
+{"schemaVersion":1,"event":"workflow_agent_finished","runId":"wf_54cbf1b2a6444335","createdAt":1798795066830,"properties":{"status":"completed","cached":false,"token_count":19830}}
+{"schemaVersion":1,"event":"workflow_agent_finished","runId":"wf_54cbf1b2a6444335","createdAt":1798795123335,"properties":{"status":"completed","cached":false,"token_count":66777}}
+{"schemaVersion":1,"event":"workflow_agent_finished","runId":"wf_54cbf1b2a6444335","createdAt":1798795129586,"properties":{"status":"completed","cached":false,"token_count":92983}}
+{"schemaVersion":1,"event":"workflow_agent_finished","runId":"wf_54cbf1b2a6444335","createdAt":1798795153016,"properties":{"status":"completed","cached":false,"token_count":69134}}
+{"schemaVersion":1,"event":"workflow_finished","runId":"wf_54cbf1b2a6444335","createdAt":1798795153020,"properties":{"status":"completed","agent_count":4,"cache_hits":0,"spent_tokens":248724}}

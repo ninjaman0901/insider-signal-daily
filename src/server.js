@@ -14,7 +14,7 @@ import { config } from './config.js';
 import { getSignals } from './sec.js';
 import { buildBrief } from './brief.js';
 import { enrichBrief, stepfunStatus } from './stepfun.js';
-import { renderHomeStats, renderSignalCards } from './home.js';
+import { renderHeroSignal, renderHomeStats, renderSignalCards } from './home.js';
 import { handleMessage, lastTurns, makeBrief, subscriberCount } from './agent.js';
 import { parseLinqWebhook, sendLinqReply, verifyLinqSignature } from './linq.js';
 
@@ -41,10 +41,11 @@ function renderPage(data, brief) {
   return pageTemplate.replace('<!--START_BUTTON-->', start)
     .replace('<!--HERO_CTA-->', start)
     .replace('<!--HERO_EYEBROW-->', eyebrow)
+    .replace('<!--HERO_SIGNAL-->', renderHeroSignal(brief))
     .replace('<!--STATS-->', renderHomeStats(brief))
     .replace('<p class="note" id="start-note"></p>', `<p class="note" id="start-note">${note}</p>`)
     .replace('<span class="badge" id="data-badge">data: loading…</span>', `<span class="badge" id="data-badge">${dataBadge}</span>`)
-    .replace('<div id="signals">Loading live SEC EDGAR Form 4 feed…</div>', `<div id="signals">${source}${renderSignalCards(brief)}</div>`);
+    .replace('<div id="signals">Loading live SEC EDGAR Form 4 feed…</div>', `<div id="signals">${source}${renderSignalCards(brief, { skipFeaturedTicker: true })}</div>`);
 }
 
 async function getEnrichedData() {

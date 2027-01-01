@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_76bda4c7cf394a33",
+  "name": "inline",
+  "status": "completed",
+  "concurrency": {
+    "requested": 3,
+    "ceiling": 14,
+    "limit": 3,
+    "cap": 3,
+    "sharedActive": 0
+  },
+  "startedAt": 1798795630788,
+  "updatedAt": 1798795723958,
+  "agents": [
+    {
+      "id": "wf_76bda4c7cf394a33-1",
+      "label": "UI correctness review",
+      "task": "Adversarial read-only review of the current polish-v2 diff in /home/baiwo/insider-signal-daily. Focus on public/index.html, src/home.js, src/server.js: split hero uses real top signal only; no fake da",
+      "status": "completed",
+      "startedAt": 1798795630800,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795711862,
+      "usageTokens": 95348
+    },
+    {
+      "id": "wf_76bda4c7cf394a33-2",
+      "label": "Formatter review",
+      "task": "Adversarial read-only review of USD formatting changes in /home/baiwo/insider-signal-daily/src/format.js, brief.js, sec.js, agent.js, snapshot.js, home.js and test/format.mjs. Verify tier boundaries, ",
+      "status": "completed",
+      "startedAt": 1798795630800,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795723951,
+      "usageTokens": 115889
+    },
+    {
+      "id": "wf_76bda4c7cf394a33-3",
+      "label": "Test completeness review",
+      "task": "Read-only test/completeness review for polish v2 in /home/baiwo/insider-signal-daily. Inspect package.json and tests. Check npm test includes formatter coverage; homepage markup tests cover split hero",
+      "status": "completed",
+      "startedAt": 1798795630801,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795701626,
+      "usageTokens": 101759
+    }
+  ],
+  "completedAgents": 3,
+  "totalAgents": 3,
+  "spentTokens": 312996,
+  "message": "Workflow completed",
+  "taskFailures": []
+}

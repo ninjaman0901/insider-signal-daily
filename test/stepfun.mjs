@@ -34,7 +34,11 @@ let requests = [];
 let handler;
 
 globalThis.fetch = async (url, options) => {
-  if (!options?.body) return originalFetch(url, options);
+  if (!options?.body) {
+    const target = String(url);
+    if (target.startsWith('http://127.0.0.1:') || target.startsWith('http://localhost:')) return originalFetch(url, options);
+    throw new TypeError('SEC network disabled in tests');
+  }
   calls++;
   requests.push({ url, options, body: JSON.parse(options.body) });
   if (handler) return handler(options);
@@ -123,6 +127,10 @@ try {
     assert.equal(badgeText({ configured: false, provider: 'Unused Provider', model: 'unused-model' }), 'rule-based fallback (no model configured)');
     assert.doesNotMatch(page, /Nebius Token Factory|Nebius power-up/);
     assert.doesNotMatch(page, /🧠|📡|🗂/);
+    assert.match(page, /\.stat-label[^}]*font-size:12px/);
+    assert.match(page, /\.stat strong[^}]*font-size:30px/);
+    assert.match(page, /\.score-ring-track[^}]*stroke:rgba\(255,255,255,\.12\)/);
+    assert.match(page, /\.score-ring circle[^}]*stroke-width:8/);
   });
 
   brief = fixture(1);
@@ -332,8 +340,12 @@ try {
   brief = fixture(1);
   brief.signals[0].score = 77;
   handler = respond([answer(brief.signals[0])]);
+  const beforeExpiry = calls;
   const expired = await enrichBrief(brief);
-  check('cache expires after SEC_CACHE_MS', () => assert.equal(expired.ai_enrichment.status, 'enriched'));
+  check('cache expires after SEC_CACHE_MS', () => {
+    assert.equal(expired.ai_enrichment.status, 'enriched');
+    assert.equal(calls - beforeExpiry, 1);
+  });
 
   handler = (options) => {
     const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
@@ -386,7 +398,7 @@ try {
   check('homepage HTML includes enriched bilingual cards and reuses cached brief enrichment', () => {
     assert.equal(calls, beforeHomepage, 'homepage and repeated brief must not add model calls');
     assert.equal(repeatedBrief.ai_enrichment.status, 'enriched');
-    const firstCard = homepage.match(/<article class="signal">[\s\S]*?<\/article>/)?.[0];
+    const firstCard = homepage.match(/<article class="signal"[^>]*>[\s\S]*?<\/article>/)?.[0];
     assert.ok(firstCard, 'first signal card is server-rendered');
     assert.match(firstCard, /Why it matters/);
     assert.match(firstCard, /Skeptic/);
@@ -398,7 +410,18 @@ try {
     assert.match(homepage, /class="explanations"/);
     assert.match(homepage, /class="score-ring"/);
     assert.match(homepage, /class="stat-strip"/);
+    assert.match(homepage, /class="hero-signal"/);
+    assert.match(homepage, /viewBox="0 0 80 80"/);
+    assert.match(homepage, /stroke-width="8"/);
+    assert.match(homepage, /r="35"/);
+    assert.match(homepage, /aria-valuemin="0" aria-valuemax="100"/);
+    assert.match(homepage, /data-count="/);
     assert.match(homepage, /Data:.*filings scanned/);
+    const hero = homepage.match(/<aside class="hero-signal"[\s\S]*?<\/aside>/)?.[0];
+    assert.ok(hero, 'featured top signal is server-rendered');
+    assert.ok(hero.includes(endpointBrief.signals[0].ticker));
+    assert.ok(hero.includes('signal score'));
+    assert.ok(!homepage.includes(`<h3>${endpointBrief.signals[0].ticker}</h3>`), 'featured signal is not duplicated in the list');
   });
   check('live_error sanitizer redacts URLs, credentials, email, and control characters', () => {
     const secret = randomUUID();

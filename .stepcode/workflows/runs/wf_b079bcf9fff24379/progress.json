@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_b079bcf9fff24379",
+  "name": "inline",
+  "status": "completed",
+  "concurrency": {
+    "requested": 1,
+    "ceiling": 14,
+    "limit": 1,
+    "cap": 1,
+    "sharedActive": 0
+  },
+  "startedAt": 1798796280442,
+  "updatedAt": 1798796306597,
+  "agents": [
+    {
+      "id": "wf_b079bcf9fff24379-1",
+      "label": "Targeted honesty review",
+      "task": "Final targeted read-only review of /home/baiwo/insider-signal-daily after polish-v2 honesty fixes. Verify only these former blockers are resolved: (1) renderSignalCards skipFeaturedTicker removes ever",
+      "status": "completed",
+      "startedAt": 1798796280453,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798796306590,
+      "usageTokens": 38501
+    }
+  ],
+  "completedAgents": 1,
+  "totalAgents": 1,
+  "spentTokens": 38501,
+  "message": "Workflow completed",
+  "taskFailures": []
+}

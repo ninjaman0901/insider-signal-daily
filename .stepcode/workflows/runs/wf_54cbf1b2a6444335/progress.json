@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_54cbf1b2a6444335",
+  "name": "inline",
+  "status": "completed",
+  "concurrency": {
+    "requested": 4,
+    "ceiling": 14,
+    "limit": 4,
+    "cap": 4,
+    "sharedActive": 0
+  },
+  "startedAt": 1798795042589,
+  "updatedAt": 1798795153019,
+  "agents": [
+    {
+      "id": "wf_54cbf1b2a6444335-1",
+      "label": "UI audit",
+      "task": "Read-only audit of /home/baiwo/insider-signal-daily/public/index.html, src/home.js, and src/server.js. Evaluate the requested polish v2: split hero with real top-signal panel, 96-120px section rhythm,",
+      "status": "completed",
+      "startedAt": 1798795042602,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795153015,
+      "usageTokens": 69134
+    },
+    {
+      "id": "wf_54cbf1b2a6444335-2",
+      "label": "Formatting and tests",
+      "task": "Read-only audit of /home/baiwo/insider-signal-daily for money/value formatting and tests. Requirements: values below $10k show exact dollars; $10k through $1M show $X.XK; above $1M show $X.XXM. Find e",
+      "status": "completed",
+      "startedAt": 1798795042602,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795129582,
+      "usageTokens": 92983
+    },
+    {
+      "id": "wf_54cbf1b2a6444335-3",
+      "label": "Screenshot tooling",
+      "task": "Read-only feasibility audit in /home/baiwo/insider-signal-daily. Determine whether local browser/screenshot tooling is available (chromium/chrome, playwright, puppeteer, ImageMagick, etc.) without ins",
+      "status": "completed",
+      "startedAt": 1798795042603,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795123334,
+      "usageTokens": 66777
+    },
+    {
+      "id": "wf_54cbf1b2a6444335-4",
+      "label": "Reference research",
+      "task": "Research the named visual references Peaky dark fintech, Arc UI split hero, Velora UI section rhythm, Mosaic stat strip, shadcn-fintech density, and Horizon chat. Use web search if available. Return r",
+      "status": "completed",
+      "startedAt": 1798795042603,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795066829,
+      "usageTokens": 19830
+    }
+  ],
+  "completedAgents": 4,
+  "totalAgents": 4,
+  "spentTokens": 248724,
+  "message": "Workflow completed",
+  "taskFailures": []
+}

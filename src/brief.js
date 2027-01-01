@@ -1,6 +1,8 @@
 // Stable daily brief.json contract shared by the voice hotline and agent site.
 // One entry per (ticker, insider) so shares/price/value are exact per person;
 // score is the ticker-level signal score from sec.js.
+import { formatUsd } from './format.js';
+
 export function buildBrief(data, now = new Date()) {
   const signals = [];
   for (const s of data.signals || []) {
@@ -11,8 +13,8 @@ export function buildBrief(data, now = new Date()) {
         ticker: s.ticker, company: s.company, insider_name: p.name, role,
         action: s.direction, shares: p.shares, price: p.price,
         value_usd: p.valueUsd, score: s.score,
-        one_line_en: `${p.name} (${role}) ${s.direction === 'buy' ? 'bought' : 'sold'} ${p.shares.toLocaleString('en-US')} shares of ${s.ticker} for $${p.valueUsd.toLocaleString('en-US')} — signal score ${s.score}/100.`,
-        one_line_zh: `${p.name}（${role}）${s.direction === 'buy' ? '买入' : '卖出'} ${s.ticker} ${p.shares.toLocaleString('en-US')} 股，金额 $${p.valueUsd.toLocaleString('en-US')}，信号分 ${s.score}/100。`,
+        one_line_en: `${p.name} (${role}) ${s.direction === 'buy' ? 'bought' : 'sold'} ${p.shares.toLocaleString('en-US')} shares of ${s.ticker} for ${formatUsd(p.valueUsd)} — signal score ${s.score}/100.`,
+        one_line_zh: `${p.name}（${role}）${s.direction === 'buy' ? '买入' : '卖出'} ${s.ticker} ${p.shares.toLocaleString('en-US')} 股，金额 ${formatUsd(p.valueUsd)}，信号分 ${s.score}/100。`,
       });
     }
   }

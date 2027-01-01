@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "runId": "wf_a22c7bd4643a4b4f",
+  "name": "inline",
+  "status": "completed",
+  "concurrency": {
+    "requested": 2,
+    "ceiling": 14,
+    "limit": 2,
+    "cap": 2,
+    "sharedActive": 0
+  },
+  "startedAt": 1798795320077,
+  "updatedAt": 1798795387305,
+  "agents": [
+    {
+      "id": "wf_a22c7bd4643a4b4f-1",
+      "label": "UI design plan",
+      "task": "Design-only implementation plan for homepage polish v2 in /home/baiwo/insider-signal-daily. Read public/index.html, src/home.js, src/server.js. Requirements: split hero with real top signal only, 96-1",
+      "status": "completed",
+      "startedAt": 1798795320093,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795387303,
+      "usageTokens": 53749
+    },
+    {
+      "id": "wf_a22c7bd4643a4b4f-2",
+      "label": "Formatter design",
+      "task": "Design-only plan for consistent USD display formatting in /home/baiwo/insider-signal-daily. Read src/home.js, src/agent.js, src/brief.js, src/sec.js, src/snapshot.js and tests. Required tiers: below $",
+      "status": "completed",
+      "startedAt": 1798795320101,
+      "rateLimitRetries": 0,
+      "finishedAt": 1798795366359,
+      "usageTokens": 50040
+    }
+  ],
+  "completedAgents": 2,
+  "totalAgents": 2,
+  "spentTokens": 103789,
+  "message": "Workflow completed",
+  "taskFailures": []
+}
