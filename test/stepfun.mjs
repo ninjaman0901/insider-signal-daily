@@ -494,7 +494,8 @@ try {
     assert.match(homepage, /data-count="/);
     assert.match(homepage, /Data:.*filings scanned/);
     assert.match(homepage, /class="hero-coverage"/);
-    assert.match(homepage, /class="proof-card"/);
+    assert.match(homepage, /class="proof-band"/);
+    assert.match(homepage, /class="proof-mini"/);
     assert.match(homepage, /id="events"/);
     assert.match(homepage, /id="stakes"/);
     assert.match(homepage, /Step 5 summary/);

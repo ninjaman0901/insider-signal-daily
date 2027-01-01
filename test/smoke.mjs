@@ -58,7 +58,9 @@ check('GET / companion page with START button', () => {
   assert.match(page, /class="proof-links"/);
   assert.match(page, /class="hero-signal"/);
   assert.match(page, /class="hero-coverage"/);
-  assert.match(page, /class="proof-card"/);
+  assert.match(page, /class="proof-band"/);
+  assert.match(page, /class="proof-mini"/);
+  assert.match(page, /class="how-it-works"/);
   assert.match(page, /id="events"/);
   assert.match(page, /id="stakes"/);
   assert.match(page, /AI summaries unavailable — deterministic filings only/);
@@ -130,12 +132,16 @@ check('GET /card/:ticker.svg returns standalone OG image', () => {
 
 const fallbackEvents = renderEventCards({ events: [{ company: 'Test Co', form_type: '8-K', filed: '2026-12-31', item_codes: [{ code: '2.02', label: 'Earnings' }], one_line_en: 'Test Co filed an earnings event.' }], ai_enrichment: { status: 'not-configured' } });
 const fallbackStakes = renderStakeCards({ stakes: [{ subject_company: 'Test Issuer', filer: 'Test Filer', form_type: 'SC 13D', filed: '2026-12-31', accession: 'test', one_line_en: 'Test Filer reported a stake.' }], ai_enrichment: { status: 'not-configured' } });
-check('homepage event and stake fallback cards never invent AI summaries', () => {
+check('homepage event timeline and stake table fallback never invent AI summaries', () => {
   assert.match(fallbackEvents, /AI summaries unavailable — deterministic filings only/);
   assert.match(fallbackEvents, /Test Co filed an earnings event/);
+  assert.match(fallbackEvents, /class="event-timeline"/);
+  assert.match(fallbackEvents, /class="event-row" data-reveal="desk"/);
+  assert.doesNotMatch(fallbackEvents, /class="signal intel-card"/);
   assert.doesNotMatch(fallbackEvents, /Step 5 summary|class="explanations"/);
-  assert.match(fallbackStakes, /AI summaries unavailable — deterministic filings only/);
-  assert.match(fallbackStakes, /Stake % unavailable/);
+  assert.match(fallbackStakes, /class="stakes-table"/);
+  assert.match(fallbackStakes, /aria-label="Stake percentage unavailable"/);
+  assert.doesNotMatch(fallbackStakes, /class="signal intel-card"/);
   assert.doesNotMatch(fallbackStakes, /Step 5 summary|class="explanations"/);
 });
 

@@ -55,6 +55,8 @@ check('stat count-up stores the exact server value and finishes on that value', 
   assert.match(html, /requestAnimationFrame\(tick\)/);
   assert.match(html, /element\.textContent = String\(Math\.round\(target \* eased\)\)/);
   assert.match(html, /element\.textContent = element\.dataset\.countFinal \?\? element\.dataset\.count \?\? '0'/);
+  assert.match(html, /dataset\.counted === 'true'/);
+  assert.match(html, /dataset\.counted = 'true'/);
   const stats = renderHomeStats(brief);
   assert.equal((stats.match(/data-count="/g) || []).length, 4);
   assert.match(stats, /data-count="7">7<\/span>/);
@@ -64,6 +66,7 @@ check('stat count-up stores the exact server value and finishes on that value', 
 check('sticky nav, progress hairline, parallax, hover lift, and active pills are wired', () => {
   assert.match(html, /position:sticky; top:0/);
   assert.match(html, /\.topbar\.is-scrolled::before \{ opacity:1; \}/);
+  assert.match(html, /scrollTop > 40/);
   assert.match(html, /progressBar\.style\.transform = `scaleX\(\$\{progress\}\)`/);
   assert.match(html, /Math\.min\(12, Math\.max\(0, scrollTop \* 0\.04\)\)/);
   assert.match(html, /translate3d\(0,-2px,0\)/);
@@ -82,13 +85,13 @@ check('reduced motion disables animation, smooth scrolling, progress, and parall
   assert.match(html, /if \(motionQuery\.matches \|\| !\('IntersectionObserver' in window\)\) return stopMotion\(\);/);
 });
 
-check('rendered hero, signal, event, and stake cards carry reveal hooks', () => {
+check('rendered hero and signal cards keep motion hooks while desk feeds use low-threshold reveals', () => {
   assert.match(renderHeroSignal(brief), /class="hero-signal" data-reveal/);
   assert.match(renderHeroSignal(brief), /class="score-ring"[^>]+data-animate="score"/);
   assert.match(renderSignalCards(brief), /class="signal" data-reveal/);
   assert.match(renderSignalCards(brief), /class="score-breakdown" data-animate="score"/);
-  assert.match(renderEventCards({ events: [{ company: 'Event Co', form_type: '8-K', filed: '2027-01-01', item_codes: [], one_line_en: 'Event filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="signal intel-card" data-reveal/);
-  assert.match(renderStakeCards({ stakes: [{ subject_company: 'Stake Co', filer: 'Filer', form_type: 'SC 13D', filed: '2027-01-01', accession: 'x', one_line_en: 'Stake filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="signal intel-card" data-reveal/);
+  assert.match(renderEventCards({ events: [{ company: 'Event Co', form_type: '8-K', filed: '2027-01-01', item_codes: [], one_line_en: 'Event filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="event-row" data-reveal="desk"/);
+  assert.match(renderStakeCards({ stakes: [{ subject_company: 'Stake Co', filer: 'Filer', form_type: 'SC 13D', filed: '2027-01-01', accession: 'x', one_line_en: 'Stake filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="stakes-table-wrap" data-reveal="desk"/);
 });
 
 check('inline motion scripts parse as JavaScript', () => {

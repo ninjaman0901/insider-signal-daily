@@ -69,53 +69,69 @@ function enrichmentNotice(status, signals = []) {
 const hasSummary = (record) => ['summary_en', 'summary_zh'].every((field) => typeof record[field] === 'string' && record[field].trim());
 
 function summaryNotice(status, records = []) {
-  if (status === 'partial-enriched') return '<p class="ai-status">AI summaries partial — deterministic filings retained for missing records.</p>';
-  if (status !== 'enriched') return '<p class="ai-status">AI summaries unavailable — deterministic filings only</p>';
+  if (status === 'partial-enriched') return '<p class="feed-notice">AI summaries partial — deterministic filings retained for missing records.</p>';
+  if (status !== 'enriched') return '<p class="feed-notice">AI summaries unavailable — deterministic filings only</p>';
   if (records.some((record) => !hasSummary(record))) {
-    return '<p class="ai-status">AI summaries cover the requested top records — deterministic filings retained for the rest.</p>';
+    return '<p class="feed-notice">AI summaries cover the requested top records — deterministic filings retained for the rest.</p>';
   }
   return '';
 }
 
-function summaryBlock(record, index) {
-  const content = `<div class="explanation-grid summary-grid">${explanationSection('Step 5 summary', record.summary_en, record.summary_zh)}</div>`;
-  return index === 0
-    ? `<div class="explanations">${content}</div>`
-    : `<details class="explanations"><summary><span>Step 5 summary</span><span class="summary-lang">English / 中文</span></summary>${content}</details>`;
+function eventSummary(record) {
+  if (!hasSummary(record)) return '';
+  return `<div class="event-summary">
+    <span class="event-summary-label">Step 5 summary</span>
+    <p lang="en">${escapeHtml(record.summary_en)}</p>
+    <p class="event-summary-zh" lang="zh-CN">${escapeHtml(record.summary_zh)}</p>
+  </div>`;
 }
 
 export function renderEventCards(feed) {
   const events = feed.events || [];
   const status = feed.ai_enrichment?.status;
-  const usable = status === 'enriched' || status === 'partial-enriched';
-  if (!events.length) return '<div class="zero-state"><h3>No recent 8-K events</h3><p>The current EDGAR feed returned no Form 8-K filings.</p></div>';
-  const cards = events.map((event, index) => `<article class="signal intel-card" data-reveal style="--i:${index}">
-    <div class="signal-header">
-      <div class="signal-title"><div class="ticker-line"><h3>${escapeHtml(event.company)}</h3>${event.ticker ? `<span class="ticker-pill">${escapeHtml(event.ticker)}</span>` : ''}</div><p>${escapeHtml(event.form_type)} · filed ${escapeHtml(event.filed)}</p></div>
-      <span class="status-pill neutral">8-K</span>
-    </div>
-    <div class="item-list">${(event.item_codes || []).map((item) => `<span class="item-chip"><b>${escapeHtml(item.code)}</b> ${escapeHtml(item.label)}</span>`).join('')}</div>
-    <p class="one-line">${escapeHtml(event.one_line_en)}</p>
-    ${usable && hasSummary(event) ? summaryBlock(event, index) : ''}
-  </article>`).join('\n');
-  return summaryNotice(status, events) + cards;
+  if (!events.length) return '<div class="timeline-empty" data-reveal="desk">No recent 8-K events in the current EDGAR feed.</div>';
+  const rows = events.map((event, index) => {
+    const filingLink = event.url ? `<a class="filing-link" href="${escapeHtml(event.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open filing for ${escapeHtml(event.company)}"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : '';
+    return `<article class="event-row" data-reveal="desk" style="--i:${Math.min(index, 8)}">
+      <time class="event-date" datetime="${escapeHtml(event.filed)}">${escapeHtml(event.filed)}</time>
+      <span class="event-dot" aria-hidden="true"></span>
+      <div class="event-content">
+        <div class="event-heading">
+          <div class="event-company">${event.ticker ? `<span class="event-ticker">${escapeHtml(event.ticker)}</span>` : ''}<h4>${escapeHtml(event.company)}</h4></div>
+          ${filingLink}
+        </div>
+        ${(event.item_codes || []).length ? `<div class="item-list" aria-label="8-K item types">${event.item_codes.map((item) => `<span class="item-chip"><b>${escapeHtml(item.code)}</b> ${escapeHtml(item.label)}</span>`).join('')}</div>` : ''}
+        <p class="event-one-line">${escapeHtml(event.one_line_en)}</p>
+        ${eventSummary(event)}
+      </div>
+    </article>`;
+  }).join('\n');
+  return summaryNotice(status, events) + `<div class="event-timeline">${rows}</div>`;
 }
 
 export function renderStakeCards(feed) {
   const stakes = feed.stakes || [];
-  const status = feed.ai_enrichment?.status;
-  const usable = status === 'enriched' || status === 'partial-enriched';
-  if (!stakes.length) return '<div class="zero-state"><h3>No recent activist stakes</h3><p>The current EDGAR feed returned no SC 13D or SC 13G filings.</p></div>';
-  const cards = stakes.map((stake, index) => `<article class="signal intel-card" data-reveal style="--i:${index}">
-    <div class="signal-header">
-      <div class="signal-title"><div class="ticker-line"><h3>${escapeHtml(stake.subject_company)}</h3>${stake.ticker ? `<span class="ticker-pill">${escapeHtml(stake.ticker)}</span>` : ''}</div><p>${escapeHtml(stake.form_type)} · filed ${escapeHtml(stake.filed)}</p></div>
-      <span class="status-pill ${Number.isFinite(stake.stake_percent) ? 'good' : 'neutral'}">${Number.isFinite(stake.stake_percent) ? `${escapeHtml(stake.stake_percent)}% stake` : 'Stake % unavailable'}</span>
-    </div>
-    <p class="one-line">${escapeHtml(stake.one_line_en)}</p>
-    <div class="signal-meta"><span>Filer: <b>${escapeHtml(stake.filer)}</b></span><span>Accession: <b>${escapeHtml(stake.accession)}</b></span></div>
-    ${usable && hasSummary(stake) ? summaryBlock(stake, index) : ''}
-  </article>`).join('\n');
-  return summaryNotice(status, stakes) + cards;
+  if (!stakes.length) return '<div class="stakes-empty" data-reveal="desk">No recent SC 13D or SC 13G filings in the current feed.</div>';
+  const rows = stakes.map((stake) => {
+    const filer = stake.url
+      ? `<a href="${escapeHtml(stake.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(stake.filer)}</a>`
+      : escapeHtml(stake.filer);
+    const stakePercent = Number.isFinite(stake.stake_percent)
+      ? `${escapeHtml(stake.stake_percent)}%`
+      : '<span class="muted" aria-label="Stake percentage unavailable">—</span>';
+    return `<tr>
+      <td>${filer}</td>
+      <td><span class="stake-subject">${escapeHtml(stake.subject_company)}</span><span class="stake-meta">${stake.ticker ? `${escapeHtml(stake.ticker)} · ` : ''}${escapeHtml(stake.form_type)}</span></td>
+      <td class="num">${stakePercent}</td>
+      <td class="num"><time datetime="${escapeHtml(stake.filed)}">${escapeHtml(stake.filed)}</time></td>
+    </tr>`;
+  }).join('\n');
+  return `<div class="stakes-table-wrap" data-reveal="desk">
+    <table class="stakes-table" aria-label="Recent activist stakes">
+      <thead><tr><th scope="col">Filer</th><th scope="col">Subject</th><th scope="col" class="num">Stake %</th><th scope="col" class="num">Filed</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
 }
 
 export function renderHomeStats(brief) {
