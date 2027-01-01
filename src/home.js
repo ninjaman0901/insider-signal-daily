@@ -89,10 +89,10 @@ function eventSummary(record) {
 export function renderEventCards(feed) {
   const events = feed.events || [];
   const status = feed.ai_enrichment?.status;
-  if (!events.length) return '<div class="timeline-empty" data-reveal="desk">No recent 8-K events in the current EDGAR feed.</div>';
+  if (!events.length) return '<div class="timeline-empty" data-reveal="replay">No recent 8-K events in the current EDGAR feed.</div>';
   const rows = events.map((event, index) => {
     const filingLink = event.url ? `<a class="filing-link" href="${escapeHtml(event.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open filing for ${escapeHtml(event.company)}"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : '';
-    return `<article class="event-row" data-reveal="desk" style="--i:${Math.min(index, 8)}">
+    return `<article class="event-row" data-reveal="replay" style="--i:${Math.min(index, 8)}">
       <time class="event-date" datetime="${escapeHtml(event.filed)}">${escapeHtml(event.filed)}</time>
       <span class="event-dot" aria-hidden="true"></span>
       <div class="event-content">
@@ -111,7 +111,7 @@ export function renderEventCards(feed) {
 
 export function renderStakeCards(feed) {
   const stakes = feed.stakes || [];
-  if (!stakes.length) return '<div class="stakes-empty" data-reveal="desk">No recent SC 13D or SC 13G filings in the current feed.</div>';
+  if (!stakes.length) return '<div class="stakes-empty" data-reveal>No recent SC 13D or SC 13G filings in the current feed.</div>';
   const rows = stakes.map((stake) => {
     const filer = stake.url
       ? `<a href="${escapeHtml(stake.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(stake.filer)}</a>`
@@ -126,7 +126,7 @@ export function renderStakeCards(feed) {
       <td class="num"><time datetime="${escapeHtml(stake.filed)}">${escapeHtml(stake.filed)}</time></td>
     </tr>`;
   }).join('\n');
-  return `<div class="stakes-table-wrap" data-reveal="desk">
+  return `<div class="stakes-table-wrap" data-reveal>
     <table class="stakes-table" aria-label="Recent activist stakes">
       <thead><tr><th scope="col">Filer</th><th scope="col">Subject</th><th scope="col" class="num">Stake %</th><th scope="col" class="num">Filed</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -152,21 +152,21 @@ export function renderHomeStats(brief) {
       : enrichedCount > 0 ? statusPill('Partial', 'warn')
         : signals.length ? statusPill('Rule based', 'neutral') : statusPill('No signals', 'neutral');
   return `<section class="stat-strip" data-stats aria-label="Daily signal statistics">
-    <div class="stat stat-filings" data-reveal style="--i:0"><span class="stat-label">Filings scanned</span><strong><span data-count="${numeric(brief.scanned_count)}">${escapeHtml(brief.scanned_count ?? 0)}</span></strong>${statusPill(live ? 'Live EDGAR' : 'Snapshot', live ? 'good' : 'neutral')}</div>
-    <div class="stat stat-signals" data-reveal style="--i:1"><span class="stat-label">Signals today</span><strong><span data-count="${signals.length}">${signals.length}</span></strong>${signalPill}</div>
-    <div class="stat stat-score" data-reveal style="--i:2"><span class="stat-label">Top score</span><strong>${topScore === null ? '—' : `<span data-count="${topScore}">${topScore}</span><small>/100</small>`}</strong>${statusPill(topScore === null ? 'No signal' : 'Top ranked', 'neutral')}</div>
-    <div class="stat stat-enrichment" data-reveal style="--i:3"><span class="stat-label">Step 5 enrichment</span><strong><span data-count="${enrichedCount}">${escapeHtml(enrichment.signals_enriched ?? 0)}</span><small>/${signals.length}</small></strong>${enrichmentPill}</div>
+    <div class="stat stat-filings" style="--i:0"><span class="stat-label">Filings scanned</span><strong><span data-count="${numeric(brief.scanned_count)}">${escapeHtml(brief.scanned_count ?? 0)}</span></strong>${statusPill(live ? 'Live EDGAR' : 'Snapshot', live ? 'good' : 'neutral')}</div>
+    <div class="stat stat-signals" style="--i:1"><span class="stat-label">Signals today</span><strong><span data-count="${signals.length}">${signals.length}</span></strong>${signalPill}</div>
+    <div class="stat stat-score" style="--i:2"><span class="stat-label">Top score</span><strong>${topScore === null ? '—' : `<span data-count="${topScore}">${topScore}</span><small>/100</small>`}</strong>${statusPill(topScore === null ? 'No signal' : 'Top ranked', 'neutral')}</div>
+    <div class="stat stat-enrichment" style="--i:3"><span class="stat-label">Step 5 enrichment</span><strong><span data-count="${enrichedCount}">${escapeHtml(enrichment.signals_enriched ?? 0)}</span><small>/${signals.length}</small></strong>${enrichmentPill}</div>
   </section>`;
 }
 
 export function renderHeroSignal(brief) {
   const signal = (brief.signals || [])[0];
   if (!signal) {
-    return `<aside class="hero-signal hero-zero" data-reveal style="--i:0"><p class="eyebrow">Today’s scan</p><h2>No qualifying signals</h2><p>${escapeHtml(brief.zero_result_note_en)}</p><p class="zero-note-zh" lang="zh-CN">${escapeHtml(brief.zero_result_note_zh)}</p></aside>`;
+    return `<aside class="hero-signal hero-zero"><p class="eyebrow">Today’s scan</p><h2>No qualifying signals</h2><p>${escapeHtml(brief.zero_result_note_en)}</p><p class="zero-note-zh" lang="zh-CN">${escapeHtml(brief.zero_result_note_zh)}</p></aside>`;
   }
   const usable = ['enriched', 'partial-enriched'].includes(brief.ai_enrichment?.status) && hasExplanations(signal);
   const action = String(signal.action || '').toUpperCase();
-  return `<aside class="hero-signal" data-reveal style="--i:0" aria-label="Top signal">
+  return `<aside class="hero-signal" aria-label="Top signal">
     <div class="hero-signal-head"><span class="eyebrow">Top signal · ${escapeHtml(brief.data_source)}</span>${statusPill(action === 'SELL' ? 'Weak signal' : 'Qualified', action === 'SELL' ? 'warn' : 'good')}</div>
     <div class="signal-header"><div class="signal-title"><div class="ticker-line"><h2>${escapeHtml(signal.ticker)}</h2><span class="action ${action === 'SELL' ? 'sell' : 'buy'}">${escapeHtml(action)}</span>${clusterBadge(signal)}</div><p>${escapeHtml(signal.company)}</p></div>${scoreRing(signal.score, signal.action)}</div>
     <p class="one-line">${escapeHtml(signal.one_line_en)}</p>
@@ -207,7 +207,7 @@ export function renderSignalCards(brief, { skipFeaturedTicker = false } = {}) {
     const action = String(signal.action || '').toUpperCase();
     const actionClass = action === 'SELL' ? 'sell' : 'buy';
     const score = Math.max(0, Math.min(100, numeric(signal.score)));
-    return `<article class="signal" data-reveal style="--i:${index}">
+    return `<article class="signal" data-reveal="replay" style="--i:${index}">
       <div class="signal-header">
         <div class="signal-title"><div class="ticker-line"><h3>${escapeHtml(signal.ticker)}</h3><span class="action ${actionClass}">${escapeHtml(action)}</span>${clusterBadge(signal)}</div><p>${escapeHtml(signal.company)}</p></div>
         ${scoreRing(score, signal.action)}

@@ -30,14 +30,20 @@ check('homepage template exposes reveal, score, count, nav, progress, and hero h
   assert.match(html, /data-nav-link="desk"/);
   assert.match(html, /id="signals-section"/);
   assert.match(html, /id="desk"/);
++  assert.match(html, /class="section-head" data-reveal="replay"/);
++  assert.match(html, /class="step" data-reveal="replay"/);
++  assert.match(html, /class="proof-band" aria-labelledby="proof-title" data-reveal="replay"/);
 });
 
-check('reveal animation is a once-only 16px fade-up with 600ms ease-out and 0.15 threshold', () => {
+check('reveal animation replays bidirectionally with 16px travel, 500ms ease, and hysteresis', () => {
   assert.match(html, /translate3d\(0,16px,0\)/);
-  assert.match(html, /transition:opacity \.6s ease-out,transform \.6s ease-out/);
-  assert.match(html, /transition-delay:var\(--reveal-delay,0ms\)/);
-  assert.match(html, /\{ threshold: 0\.15 \}/);
-  assert.match(html, /observer\.unobserve\(entry\.target\)/);
+  assert.match(html, /transition:opacity \.5s ease,transform \.5s ease/);
+  assert.match(html, /\[data-reveal\] \{[^}]*transition-delay:0ms;/);
+  assert.match(html, /\[data-reveal\]\.is-revealed \{[^}]*transition-delay:var\(--reveal-delay,0ms\);/);
+  assert.match(html, /replayObserver = new IntersectionObserver/);
+  assert.match(html, /threshold: \[0\.05, 0\.15\]/);
+  assert.match(html, /entry\.intersectionRatio >= 0\.15\) entry\.target\.classList\.add\('is-revealed'\)/);
+  assert.match(html, /entry\.intersectionRatio < 0\.05\) entry\.target\.classList\.remove\('is-revealed'\)/);
   assert.match(html, /--reveal-stagger:40ms/);
 });
 
@@ -47,6 +53,8 @@ check('score rings and breakdown bars use viewport-triggered sweep and fill hook
   assert.match(html, /\.motion-ready \.score-breakdown:not\(\.is-animated\)/);
   assert.match(html, /transform:scaleX\(0\)/);
   assert.match(html, /data-animate="score"/);
+  assert.match(html, /entry\.intersectionRatio >= 0\.15\) entry\.target\.classList\.add\('is-animated'\)/);
+  assert.match(html, /entry\.intersectionRatio < 0\.05\) entry\.target\.classList\.remove\('is-animated'\)/);
 });
 
 check('stat count-up stores the exact server value and finishes on that value', () => {
@@ -85,13 +93,14 @@ check('reduced motion disables animation, smooth scrolling, progress, and parall
   assert.match(html, /if \(motionQuery\.matches \|\| !\('IntersectionObserver' in window\)\) return stopMotion\(\);/);
 });
 
-check('rendered hero and signal cards keep motion hooks while desk feeds use low-threshold reveals', () => {
-  assert.match(renderHeroSignal(brief), /class="hero-signal" data-reveal/);
+check('hero and stats stay visible while signals and desk rows use replay hooks', () => {
+  assert.doesNotMatch(renderHeroSignal(brief), /data-reveal/);
+  assert.doesNotMatch(renderHomeStats(brief), /data-reveal/);
   assert.match(renderHeroSignal(brief), /class="score-ring"[^>]+data-animate="score"/);
-  assert.match(renderSignalCards(brief), /class="signal" data-reveal/);
+  assert.match(renderSignalCards(brief), /class="signal" data-reveal="replay"/);
   assert.match(renderSignalCards(brief), /class="score-breakdown" data-animate="score"/);
-  assert.match(renderEventCards({ events: [{ company: 'Event Co', form_type: '8-K', filed: '2027-01-01', item_codes: [], one_line_en: 'Event filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="event-row" data-reveal="desk"/);
-  assert.match(renderStakeCards({ stakes: [{ subject_company: 'Stake Co', filer: 'Filer', form_type: 'SC 13D', filed: '2027-01-01', accession: 'x', one_line_en: 'Stake filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="stakes-table-wrap" data-reveal="desk"/);
+  assert.match(renderEventCards({ events: [{ company: 'Event Co', form_type: '8-K', filed: '2027-01-01', item_codes: [], one_line_en: 'Event filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="event-row" data-reveal="replay"/);
+  assert.match(renderStakeCards({ stakes: [{ subject_company: 'Stake Co', filer: 'Filer', form_type: 'SC 13D', filed: '2027-01-01', accession: 'x', one_line_en: 'Stake filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="stakes-table-wrap" data-reveal/);
 });
 
 check('inline motion scripts parse as JavaScript', () => {

@@ -22,7 +22,7 @@ const stake = {
 check('8-K feed renders as a timeline wire with expanded summaries and filing links', () => {
   const wire = renderEventCards({ events: [event], ai_enrichment: { status: 'enriched' } });
   assert.match(wire, /class="event-timeline"/);
-  assert.match(wire, /class="event-row" data-reveal="desk"/);
+  assert.match(wire, /class="event-row" data-reveal="replay"/);
   assert.match(wire, /class="event-dot"/);
   assert.match(wire, /class="filing-link"/);
   assert.match(wire, /class="item-chip"/);
@@ -77,10 +77,11 @@ check('conversation keeps asymmetric bubbles but removes outer card chrome and f
   assert.match(html, /\.bubble\.user \{[^}]*margin-left:auto;/);
 });
 
-check('motion fixes use early opaque nav, lower desk threshold, sticky sidebar, and one-time counts', () => {
+check('motion keeps early opaque nav, replay hysteresis, sticky sidebar, and one-time counts', () => {
   assert.match(html, /scrollTop > 40/);
-  assert.match(html, /deskRevealObserver/);
-  assert.match(html, /threshold: 0\.05/);
+  assert.match(html, /replayObserver/);
+  assert.match(html, /threshold: \[0\.05, 0\.15\]/);
+  assert.match(html, /classList\.remove\('is-revealed'\)/);
   assert.match(html, /\.desk-sidebar \{ position:sticky;/);
   assert.match(html, /dataset\.counted === 'true'/);
   assert.match(html, /dataset\.counted = 'true'/);
@@ -103,9 +104,11 @@ check('hero, stat strip, and insider signal cards keep their existing presentati
     ai_enrichment: { status: 'not-configured', signals_enriched: 0 },
   };
   assert.match(renderHeroSignal(brief), /class="hero-signal"/);
+  assert.doesNotMatch(renderHeroSignal(brief), /data-reveal/);
   assert.match(renderHomeStats(brief), /class="stat-strip"/);
+  assert.doesNotMatch(renderHomeStats(brief), /data-reveal/);
   const cards = renderSignalCards(brief);
-  assert.match(cards, /class="signal" data-reveal/);
+  assert.match(cards, /class="signal" data-reveal="replay"/);
   assert.doesNotMatch(cards, /event-row|stakes-table|proof-band/);
 });
 

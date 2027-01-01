@@ -136,7 +136,7 @@ check('homepage event timeline and stake table fallback never invent AI summarie
   assert.match(fallbackEvents, /AI summaries unavailable — deterministic filings only/);
   assert.match(fallbackEvents, /Test Co filed an earnings event/);
   assert.match(fallbackEvents, /class="event-timeline"/);
-  assert.match(fallbackEvents, /class="event-row" data-reveal="desk"/);
+  assert.match(fallbackEvents, /class="event-row" data-reveal="replay"/);
   assert.doesNotMatch(fallbackEvents, /class="signal intel-card"/);
   assert.doesNotMatch(fallbackEvents, /Step 5 summary|class="explanations"/);
   assert.match(fallbackStakes, /class="stakes-table"/);

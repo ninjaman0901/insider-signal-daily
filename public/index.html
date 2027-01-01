@@ -97,7 +97,7 @@
   .score-ring { width:80px; height:80px; flex:none; }
   .score-ring circle { fill:none; stroke-width:8; }
   .score-ring-track { stroke:rgba(255,255,255,.12); }
-  .score-ring-value { stroke:var(--buy); stroke-linecap:round; transform:rotate(-90deg); transform-origin:40px 40px; stroke-dashoffset:var(--ring-offset); transition:stroke-dashoffset .85s cubic-bezier(.22,1,.36,1); }
+  .score-ring-value { stroke:var(--buy); stroke-linecap:round; transform:rotate(-90deg); transform-origin:40px 40px; stroke-dashoffset:var(--ring-offset); transition:stroke-dashoffset .5s ease; }
   .score-ring[data-score-band="sell"] .score-ring-value { stroke:var(--sell); }
   .score-ring-number { fill:var(--text); font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
   .score-ring-label { fill:var(--muted); font-size:8px; letter-spacing:.08em; }
@@ -105,7 +105,7 @@
   .signal-meta { display:flex; flex-wrap:wrap; gap:5px 14px; color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
   .signal-meta b { color:var(--text); font-weight:600; }
   .score-bar { height:4px; margin:12px 0 2px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
-  .score-bar span { display:block; width:100%; height:100%; background:var(--buy); transform:scaleX(1); transform-origin:left center; transition:transform .6s ease-out; }
+  .score-bar span { display:block; width:100%; height:100%; background:var(--buy); transform:scaleX(1); transform-origin:left center; transition:transform .5s ease; }
   .score-bar[data-score-band="sell"] span { background:var(--sell); }
   .cluster-badge { padding:2px 7px; border:1px solid rgba(94,106,210,.4); border-radius:999px; color:#AEB6FF; background:rgba(94,106,210,.1); font-size:10px; font-weight:700; }
   .score-breakdown { margin-top:10px; padding:10px; border:1px solid var(--border); border-radius:9px; background:var(--panel); }
@@ -114,7 +114,7 @@
   .score-component { display:grid; grid-template-columns:92px minmax(0,1fr) 38px; align-items:center; gap:8px; margin:4px 0; color:var(--muted); font-size:10px; }
   .score-component b { text-align:right; font-variant-numeric:tabular-nums; }
   .score-component-track { height:4px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
-  .score-component-track i { display:block; width:100%; height:100%; background:var(--accent); transform:scaleX(var(--bar-fill,1)); transform-origin:left center; transition:transform .6s ease-out; }
+  .score-component-track i { display:block; width:100%; height:100%; background:var(--accent); transform:scaleX(var(--bar-fill,1)); transform-origin:left center; transition:transform .5s ease; }
   .explanations { margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
   .explanations summary { display:flex; justify-content:space-between; gap:12px; cursor:pointer; list-style:none; font-size:12px; font-weight:650; }
   .explanations summary::-webkit-details-marker { display:none; }
@@ -220,8 +220,8 @@
   @keyframes glow-pulse { from { opacity:.72; transform:scale(1); } to { opacity:1; transform:scale(1.035); } }
   @media (prefers-reduced-motion:no-preference) {
     html { scroll-behavior:smooth; }
-    .motion-ready [data-reveal] { opacity:0; transform:translate3d(0,16px,0); transition:opacity .6s ease-out,transform .6s ease-out; transition-delay:var(--reveal-delay,0ms); }
-    .motion-ready [data-reveal].is-revealed { opacity:1; transform:translate3d(0,0,0); }
+    .motion-ready [data-reveal] { opacity:0; transform:translate3d(0,16px,0); transition:opacity .5s ease,transform .5s ease; transition-delay:0ms; }
+    .motion-ready [data-reveal].is-revealed { opacity:1; transform:translate3d(0,0,0); transition-delay:var(--reveal-delay,0ms); }
     .motion-ready .score-ring:not(.is-animated) .score-ring-value { stroke-dashoffset:100; }
     .motion-ready .score-bar:not(.is-animated) span,.motion-ready .score-breakdown:not(.is-animated) .score-component-track i { transform:scaleX(0); }
     .hero::before { animation:glow-pulse 7s ease-in-out infinite alternate; }
@@ -261,11 +261,11 @@
   <section class="hero" id="hero" data-section="hero">
     <div class="hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow" id="hero-eyebrow" data-reveal style="--i:0"><!--HERO_EYEBROW--></p>
-        <h1 data-reveal style="--i:1">Insider signals.<br><span>Explained live.</span></h1>
-        <p class="hero-sub" data-reveal style="--i:2">Deterministic SEC EDGAR Form 4 signals, Form 8-K events, and SC 13D/G activist stakes — with bilingual Step 5 summaries and a skeptical second look.</p>
-        <div class="hero-actions" data-reveal style="--i:3"><!--HERO_CTA--><a class="ghost" href="/api/brief.json">View brief.json<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3h8v8M13 3 3 13" stroke="currentColor" stroke-width="1.4"/></svg></a></div>
-        <p class="note" id="start-note" data-reveal style="--i:4"></p>
+        <p class="eyebrow" id="hero-eyebrow" style="--i:0"><!--HERO_EYEBROW--></p>
+        <h1 style="--i:1">Insider signals.<br><span>Explained live.</span></h1>
+        <p class="hero-sub" style="--i:2">Deterministic SEC EDGAR Form 4 signals, Form 8-K events, and SC 13D/G activist stakes — with bilingual Step 5 summaries and a skeptical second look.</p>
+        <div class="hero-actions" style="--i:3"><!--HERO_CTA--><a class="ghost" href="/api/brief.json">View brief.json<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3h8v8M13 3 3 13" stroke="currentColor" stroke-width="1.4"/></svg></a></div>
+        <p class="note" id="start-note" style="--i:4"></p>
         <!--HERO_COVERAGE-->
       </div>
       <div class="hero-panel" data-hero-panel><!--HERO_SIGNAL--></div>
@@ -274,7 +274,7 @@
   <!--STATS-->
   <div class="dashboard-grid">
     <section id="signals-section" data-section="signals" aria-labelledby="signals-title">
-      <div class="section-head" data-reveal><h2 id="signals-title">Today’s signals</h2><p>Ranked by deterministic score</p></div>
+      <div class="section-head" data-reveal="replay"><h2 id="signals-title">Today’s signals</h2><p>Ranked by deterministic score</p></div>
       <div id="signals">Loading live SEC EDGAR Form 4 feed…</div>
     </section>
     <div class="conversation-column">
@@ -287,26 +287,26 @@
     </div>
   </div>
   <section class="how-it-works" id="how-it-works" aria-labelledby="how-title">
-    <div class="section-head" data-reveal><h2 id="how-title">How it works</h2><p>Deterministic first. Model explanations second.</p></div>
+    <div class="section-head" data-reveal="replay"><h2 id="how-title">How it works</h2><p>Deterministic first. Model explanations second.</p></div>
     <ol class="steps">
-      <li class="step" data-reveal style="--i:0"><span class="step-number">01</span><h3>Scan EDGAR</h3><p>Read Form 4, 8-K, and SC 13D/G filings with noise filters and source labels.</p></li>
-      <li class="step" data-reveal style="--i:1"><span class="step-number">02</span><h3>Score</h3><p>Rank insider activity with transparent components and 14-day cluster detection.</p></li>
-      <li class="step" data-reveal style="--i:2"><span class="step-number">03</span><h3>Serve humans + agents</h3><p>Publish the same honest brief as a readable desk and CORS-enabled JSON tools.</p></li>
+      <li class="step" data-reveal="replay" style="--i:0"><span class="step-number">01</span><h3>Scan EDGAR</h3><p>Read Form 4, 8-K, and SC 13D/G filings with noise filters and source labels.</p></li>
+      <li class="step" data-reveal="replay" style="--i:1"><span class="step-number">02</span><h3>Score</h3><p>Rank insider activity with transparent components and 14-day cluster detection.</p></li>
+      <li class="step" data-reveal="replay" style="--i:2"><span class="step-number">03</span><h3>Serve humans + agents</h3><p>Publish the same honest brief as a readable desk and CORS-enabled JSON tools.</p></li>
     </ol>
   </section>
   <section class="intel-desk" id="desk" data-section="desk" aria-labelledby="desk-title">
-    <div class="section-head" data-reveal><h2 id="desk-title">SEC intelligence desk</h2><p>Events and activist stakes, summarized from filing facts only</p></div>
+    <div class="section-head" data-reveal="replay"><h2 id="desk-title">SEC intelligence desk</h2><p>Events and activist stakes, summarized from filing facts only</p></div>
     <div class="desk-grid">
       <section class="events-column" aria-labelledby="events-title">
-        <div class="section-head" data-reveal="desk"><h3 id="events-title">Form 8-K events</h3><p>News wire · newest filings first</p></div>
+        <div class="section-head" data-reveal="replay"><h3 id="events-title">Form 8-K events</h3><p>News wire · newest filings first</p></div>
         <div id="events">Loading SEC EDGAR Form 8-K feed…</div>
       </section>
       <aside class="desk-sidebar">
         <section class="stakes-column" aria-labelledby="stakes-title">
-          <div class="section-head" data-reveal="desk"><h3 id="stakes-title">Activist stakes</h3><p>SC 13D / SC 13G</p></div>
+          <div class="section-head" data-reveal="replay"><h3 id="stakes-title">Activist stakes</h3><p>SC 13D / SC 13G</p></div>
           <div id="stakes">Loading SEC EDGAR SC 13D/13G feed…</div>
         </section>
-        <aside class="proof-mini" data-reveal="desk" aria-label="Agent tool surface">
+        <aside class="proof-mini" data-reveal aria-label="Agent tool surface">
           <span class="eyebrow">Agent surface</span>
           <h3>Deterministic JSON, ready for tools.</h3>
           <p>CORS-enabled endpoints with source and fallback labels.</p>
@@ -316,7 +316,7 @@
     </div>
   </section>
 </main>
-<section class="proof-band" aria-labelledby="proof-title" data-reveal><div class="shell">
+<section class="proof-band" aria-labelledby="proof-title" data-reveal="replay"><div class="shell">
   <div class="section-head"><h2 id="proof-title">Proof, not promises</h2><p>Public feeds and tooling you can inspect</p></div>
   <div class="proof-metrics">
     <div class="proof-metric"><strong>3</strong><span>SEC filing feeds</span></div>
@@ -384,7 +384,7 @@ loadBadges();
   const sections = [...document.querySelectorAll('[data-section]')];
   const countFrames = new Map();
   let revealObserver;
-  let deskRevealObserver;
+  let replayObserver;
   let scoreObserver;
   let countObserver;
   let sectionObserver;
@@ -445,24 +445,22 @@ loadBadges();
         observer.unobserve(entry.target);
       });
     }, { threshold: 0.15 });
-    document.querySelectorAll('[data-reveal]:not([data-reveal="desk"])').forEach((element) => revealObserver.observe(element));
+    document.querySelectorAll('[data-reveal]:not([data-reveal="replay"])').forEach((element) => revealObserver.observe(element));
 
-    deskRevealObserver = new IntersectionObserver((entries, observer) => {
+    replayObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-revealed');
-        observer.unobserve(entry.target);
+        if (entry.intersectionRatio >= 0.15) entry.target.classList.add('is-revealed');
+        else if (entry.intersectionRatio < 0.05) entry.target.classList.remove('is-revealed');
       });
-    }, { threshold: 0.05 });
-    document.querySelectorAll('[data-reveal="desk"]').forEach((element) => deskRevealObserver.observe(element));
+    }, { threshold: [0.05, 0.15] });
+    document.querySelectorAll('[data-reveal="replay"]').forEach((element) => replayObserver.observe(element));
 
-    scoreObserver = new IntersectionObserver((entries, observer) => {
+    scoreObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-animated');
-        observer.unobserve(entry.target);
+        if (entry.intersectionRatio >= 0.15) entry.target.classList.add('is-animated');
+        else if (entry.intersectionRatio < 0.05) entry.target.classList.remove('is-animated');
       });
-    }, { threshold: 0.15 });
+    }, { threshold: [0.05, 0.15] });
     document.querySelectorAll('[data-animate="score"]').forEach((element) => scoreObserver.observe(element));
 
     countObserver = new IntersectionObserver((entries, observer) => {
@@ -524,8 +522,8 @@ loadBadges();
     motionActive = false;
     root.removeAttribute('data-motion-ready');
     root.classList.remove('motion-ready');
-    [revealObserver, deskRevealObserver, scoreObserver, countObserver, sectionObserver].forEach((observer) => observer?.disconnect());
-    revealObserver = deskRevealObserver = scoreObserver = countObserver = sectionObserver = null;
+    [revealObserver, replayObserver, scoreObserver, countObserver, sectionObserver].forEach((observer) => observer?.disconnect());
+    revealObserver = replayObserver = scoreObserver = countObserver = sectionObserver = null;
     countFrames.forEach((frame) => cancelAnimationFrame(frame));
     countFrames.clear();
     document.querySelectorAll('[data-count]').forEach((element) => {
