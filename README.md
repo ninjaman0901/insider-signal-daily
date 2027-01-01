@@ -10,7 +10,7 @@ explicit first-brief timing, clear STOP/HANDOFF semantics, no clipped bubbles.
 
 ## Demo
 
-**YouTube demo (≤3 minutes):** _[Placeholder — demo link to be added; no URL yet.]_
+**Demo video (2:05):** https://youtu.be/DCzCWhdj-xc — Who's Buying? AI Reads SEC Filings So You Don't Have To (StepUp Hackathon 2026)
 
 ## Provenance and this step
 
