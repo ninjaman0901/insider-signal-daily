@@ -15,9 +15,9 @@ const statusPill = (text, tone = 'neutral') => `<span class="status-pill ${tone}
 function scoreRing(score, action) {
   const value = Math.max(0, Math.min(100, numeric(score)));
   const band = String(action).toUpperCase() === 'SELL' ? 'sell' : 'buy';
-  return `<svg class="score-ring" viewBox="0 0 80 80" role="progressbar" aria-label="Signal score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" data-score-band="${band}">
+  return `<svg class="score-ring" viewBox="0 0 80 80" role="progressbar" aria-label="Signal score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" data-score-band="${band}" data-animate="score">
     <circle class="score-ring-track" cx="40" cy="40" r="35" pathLength="100" stroke-width="8"></circle>
-    <circle class="score-ring-value" cx="40" cy="40" r="35" pathLength="100" stroke-width="8" stroke-dasharray="100" stroke-dashoffset="${100 - value}" style="--ring-offset:${100 - value};stroke-dashoffset:${100 - value}"></circle>
+    <circle class="score-ring-value" cx="40" cy="40" r="35" pathLength="100" stroke-width="8" stroke-dasharray="100" style="--ring-offset:${100 - value}"></circle>
     <text x="40" y="39" text-anchor="middle" class="score-ring-number">${value}</text>
     <text x="40" y="52" text-anchor="middle" class="score-ring-label">SCORE</text>
   </svg>`;
@@ -33,7 +33,7 @@ function scoreBreakdown(signal) {
   const components = Array.isArray(signal.score_components) ? signal.score_components : [];
   if (!components.length) return '';
   const total = components.reduce((sum, component) => sum + numeric(component.points), 0);
-  return `<div class="score-breakdown" aria-label="Deterministic score breakdown">
+  return `<div class="score-breakdown" data-animate="score" aria-label="Deterministic score breakdown">
     <div class="score-breakdown-head"><span>Score breakdown</span><b>${total} / ${escapeHtml(signal.score)}</b></div>
     ${components.map((component) => {
       const max = numeric(component.max);
@@ -89,7 +89,7 @@ export function renderEventCards(feed) {
   const status = feed.ai_enrichment?.status;
   const usable = status === 'enriched' || status === 'partial-enriched';
   if (!events.length) return '<div class="zero-state"><h3>No recent 8-K events</h3><p>The current EDGAR feed returned no Form 8-K filings.</p></div>';
-  const cards = events.map((event, index) => `<article class="signal intel-card" style="--i:${index}">
+  const cards = events.map((event, index) => `<article class="signal intel-card" data-reveal style="--i:${index}">
     <div class="signal-header">
       <div class="signal-title"><div class="ticker-line"><h3>${escapeHtml(event.company)}</h3>${event.ticker ? `<span class="ticker-pill">${escapeHtml(event.ticker)}</span>` : ''}</div><p>${escapeHtml(event.form_type)} · filed ${escapeHtml(event.filed)}</p></div>
       <span class="status-pill neutral">8-K</span>
@@ -106,7 +106,7 @@ export function renderStakeCards(feed) {
   const status = feed.ai_enrichment?.status;
   const usable = status === 'enriched' || status === 'partial-enriched';
   if (!stakes.length) return '<div class="zero-state"><h3>No recent activist stakes</h3><p>The current EDGAR feed returned no SC 13D or SC 13G filings.</p></div>';
-  const cards = stakes.map((stake, index) => `<article class="signal intel-card" style="--i:${index}">
+  const cards = stakes.map((stake, index) => `<article class="signal intel-card" data-reveal style="--i:${index}">
     <div class="signal-header">
       <div class="signal-title"><div class="ticker-line"><h3>${escapeHtml(stake.subject_company)}</h3>${stake.ticker ? `<span class="ticker-pill">${escapeHtml(stake.ticker)}</span>` : ''}</div><p>${escapeHtml(stake.form_type)} · filed ${escapeHtml(stake.filed)}</p></div>
       <span class="status-pill ${Number.isFinite(stake.stake_percent) ? 'good' : 'neutral'}">${Number.isFinite(stake.stake_percent) ? `${escapeHtml(stake.stake_percent)}% stake` : 'Stake % unavailable'}</span>
@@ -135,22 +135,22 @@ export function renderHomeStats(brief) {
     : enrichmentStatus === 'partial-enriched' ? statusPill('Partial', 'warn')
       : enrichedCount > 0 ? statusPill('Partial', 'warn')
         : signals.length ? statusPill('Rule based', 'neutral') : statusPill('No signals', 'neutral');
-  return `<section class="stat-strip" aria-label="Daily signal statistics">
-    <div class="stat stat-filings" style="--i:0"><span class="stat-label">Filings scanned</span><strong><span data-count="${numeric(brief.scanned_count)}">${escapeHtml(brief.scanned_count ?? 0)}</span></strong>${statusPill(live ? 'Live EDGAR' : 'Snapshot', live ? 'good' : 'neutral')}</div>
-    <div class="stat stat-signals" style="--i:1"><span class="stat-label">Signals today</span><strong><span data-count="${signals.length}">${signals.length}</span></strong>${signalPill}</div>
-    <div class="stat stat-score" style="--i:2"><span class="stat-label">Top score</span><strong>${topScore === null ? '—' : `<span data-count="${topScore}">${topScore}</span><small>/100</small>`}</strong>${statusPill(topScore === null ? 'No signal' : 'Top ranked', 'neutral')}</div>
-    <div class="stat stat-enrichment" style="--i:3"><span class="stat-label">Step 5 enrichment</span><strong><span data-count="${enrichedCount}">${escapeHtml(enrichment.signals_enriched ?? 0)}</span><small>/${signals.length}</small></strong>${enrichmentPill}</div>
+  return `<section class="stat-strip" data-stats aria-label="Daily signal statistics">
+    <div class="stat stat-filings" data-reveal style="--i:0"><span class="stat-label">Filings scanned</span><strong><span data-count="${numeric(brief.scanned_count)}">${escapeHtml(brief.scanned_count ?? 0)}</span></strong>${statusPill(live ? 'Live EDGAR' : 'Snapshot', live ? 'good' : 'neutral')}</div>
+    <div class="stat stat-signals" data-reveal style="--i:1"><span class="stat-label">Signals today</span><strong><span data-count="${signals.length}">${signals.length}</span></strong>${signalPill}</div>
+    <div class="stat stat-score" data-reveal style="--i:2"><span class="stat-label">Top score</span><strong>${topScore === null ? '—' : `<span data-count="${topScore}">${topScore}</span><small>/100</small>`}</strong>${statusPill(topScore === null ? 'No signal' : 'Top ranked', 'neutral')}</div>
+    <div class="stat stat-enrichment" data-reveal style="--i:3"><span class="stat-label">Step 5 enrichment</span><strong><span data-count="${enrichedCount}">${escapeHtml(enrichment.signals_enriched ?? 0)}</span><small>/${signals.length}</small></strong>${enrichmentPill}</div>
   </section>`;
 }
 
 export function renderHeroSignal(brief) {
   const signal = (brief.signals || [])[0];
   if (!signal) {
-    return `<aside class="hero-signal hero-zero"><p class="eyebrow">Today’s scan</p><h2>No qualifying signals</h2><p>${escapeHtml(brief.zero_result_note_en)}</p><p class="zero-note-zh" lang="zh-CN">${escapeHtml(brief.zero_result_note_zh)}</p></aside>`;
+    return `<aside class="hero-signal hero-zero" data-reveal style="--i:0"><p class="eyebrow">Today’s scan</p><h2>No qualifying signals</h2><p>${escapeHtml(brief.zero_result_note_en)}</p><p class="zero-note-zh" lang="zh-CN">${escapeHtml(brief.zero_result_note_zh)}</p></aside>`;
   }
   const usable = ['enriched', 'partial-enriched'].includes(brief.ai_enrichment?.status) && hasExplanations(signal);
   const action = String(signal.action || '').toUpperCase();
-  return `<aside class="hero-signal" aria-label="Top signal">
+  return `<aside class="hero-signal" data-reveal style="--i:0" aria-label="Top signal">
     <div class="hero-signal-head"><span class="eyebrow">Top signal · ${escapeHtml(brief.data_source)}</span>${statusPill(action === 'SELL' ? 'Weak signal' : 'Qualified', action === 'SELL' ? 'warn' : 'good')}</div>
     <div class="signal-header"><div class="signal-title"><div class="ticker-line"><h2>${escapeHtml(signal.ticker)}</h2><span class="action ${action === 'SELL' ? 'sell' : 'buy'}">${escapeHtml(action)}</span>${clusterBadge(signal)}</div><p>${escapeHtml(signal.company)}</p></div>${scoreRing(signal.score, signal.action)}</div>
     <p class="one-line">${escapeHtml(signal.one_line_en)}</p>
@@ -191,14 +191,14 @@ export function renderSignalCards(brief, { skipFeaturedTicker = false } = {}) {
     const action = String(signal.action || '').toUpperCase();
     const actionClass = action === 'SELL' ? 'sell' : 'buy';
     const score = Math.max(0, Math.min(100, numeric(signal.score)));
-    return `<article class="signal" style="--i:${index}">
+    return `<article class="signal" data-reveal style="--i:${index}">
       <div class="signal-header">
         <div class="signal-title"><div class="ticker-line"><h3>${escapeHtml(signal.ticker)}</h3><span class="action ${actionClass}">${escapeHtml(action)}</span>${clusterBadge(signal)}</div><p>${escapeHtml(signal.company)}</p></div>
         ${scoreRing(score, signal.action)}
       </div>
       <p class="one-line">${escapeHtml(signal.one_line_en)}</p>
       <div class="signal-meta"><span>${escapeHtml(signal.insider_name)} · ${escapeHtml(signal.role)}</span><span><b>${shares(signal.shares)}</b> shares</span><span><b>${numeric(signal.price) > 0 ? `$${numeric(signal.price).toFixed(2)}` : '—'}</b> / share</span><span><b>${formatUsd(signal.value_usd)}</b> value</span></div>
-      <div class="score-bar" data-score-band="${actionClass}" role="progressbar" aria-label="Signal score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${score}"><span style="width:${score}%"></span></div>
+      <div class="score-bar" data-score-band="${actionClass}" data-animate="score" role="progressbar" aria-label="Signal score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${score}"><span style="width:${score}%"></span></div>
       ${scoreBreakdown(signal)}
       ${explanationBlock}
     </article>`;

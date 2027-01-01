@@ -41,6 +41,15 @@ check('GET /api/brain model + base url, no secret', () => {
 });
 
 const page = await (await fetch(base + '/')).text();
+check('GET / exposes progressive motion hooks and reduced-motion bypass', () => {
+  assert.match(page, /data-reveal/);
+  assert.match(page, /data-count="/);
+  assert.match(page, /data-animate="score"/);
+  assert.match(page, /data-scroll-progress/);
+  assert.match(page, /data-hero-panel/);
+  assert.match(page, /prefers-reduced-motion:reduce/);
+  assert.match(page, /IntersectionObserver/);
+});
 check('GET / companion page with START button', () => {
   assert.match(page, /START/); assert.match(page, /Insider Signal Daily/);
   assert.match(page, /brain\.provider/); assert.match(page, /no model configured/);
