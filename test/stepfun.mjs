@@ -15,6 +15,8 @@ process.env.SEC_CACHE_MS = '50';
 
 const { enrichBrief, stepfunChat, stepfunStatus } = await import('../src/stepfun.js');
 const { buildBrief } = await import('../src/brief.js');
+const { renderSignalCards } = await import('../src/home.js');
+const { config } = await import('../src/config.js');
 const { handleMessage } = await import('../src/agent.js');
 const { server, sanitizeLiveError } = await import('../src/server.js');
 const originalFetch = globalThis.fetch;
@@ -213,6 +215,13 @@ try {
     assert.deepEqual(partial.ai_enrichment.drop_reasons, { 'missing-item': 1, 'name-mismatch': 1, 'invented-number': 1, 'over-length': 1 });
     assert.ok(partial.signals.every((signal) => signal.one_line_en));
   });
+  check('partial homepage cards show only validated explanations and disclose missing coverage', () => {
+    const cards = renderSignalCards(partial);
+    assert.match(cards, /AI explanations partial/);
+    assert.equal((cards.match(/Why it matters/g) || []).length, 1);
+    assert.equal((cards.match(/Skeptic/g) || []).length, 1);
+    assert.equal((cards.match(/class="one-line"/g) || []).length, 5);
+  });
 
   brief = fixture(1);
   brief.signals[0].score = 74;
@@ -280,6 +289,27 @@ try {
       assert.ok(endpointBrief.live_error.length <= 500);
       assert.doesNotMatch(endpointBrief.live_error, /https?:\/\/|Bearer\s+\S+|@/);
     }
+  });
+  const previousCacheMs = config.secCacheMs;
+  config.secCacheMs = 5000;
+  const beforeHomepage = calls;
+  const homepage = await (await fetch(`${base}/`)).text();
+  const repeatedBrief = await (await fetch(`${base}/api/brief.json`)).json();
+  config.secCacheMs = previousCacheMs;
+  check('homepage HTML includes enriched bilingual cards and reuses cached brief enrichment', () => {
+    assert.equal(calls, beforeHomepage, 'homepage and repeated brief must not add model calls');
+    assert.equal(repeatedBrief.ai_enrichment.status, 'enriched');
+    const firstCard = homepage.match(/<article class="signal">[\s\S]*?<\/article>/)?.[0];
+    assert.ok(firstCard, 'first signal card is server-rendered');
+    assert.match(firstCard, /Why it matters/);
+    assert.match(firstCard, /Skeptic/);
+    assert.match(firstCard, /The filing discloses/);
+    assert.match(firstCard, /The amount may be small/);
+    assert.match(firstCard, /lang="en"/);
+    assert.match(firstCard, /lang="zh-CN"/);
+    assert.doesNotMatch(firstCard, /<details/, 'first signal explanations are visible without interaction');
+    assert.match(homepage, /class="explanations"/);
+    assert.match(homepage, /Data:.*filings scanned/);
   });
   check('live_error sanitizer redacts URLs, credentials, email, and control characters', () => {
     const secret = randomUUID();

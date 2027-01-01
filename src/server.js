@@ -14,6 +14,7 @@ import { config } from './config.js';
 import { getSignals } from './sec.js';
 import { buildBrief } from './brief.js';
 import { enrichBrief, stepfunStatus } from './stepfun.js';
+import { renderSignalCards } from './home.js';
 import { handleMessage, lastTurns, makeBrief, subscriberCount } from './agent.js';
 import { parseLinqWebhook, sendLinqReply, verifyLinqSignature } from './linq.js';
 
@@ -21,15 +22,30 @@ const startedAt = Date.now();
 const pageTemplate = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
 const demoPage = await readFile(new URL('../public/demo.html', import.meta.url), 'utf8');
 
-function renderPage() {
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[char]);
+
+function renderPage(data, brief) {
   const start = config.linqNumber
     ? `<a class="start" href="sms:${config.linqNumber}?&body=START">💬 START — text us on iMessage</a>`
     : `<a class="start disabled" aria-disabled="true">💬 START on iMessage — number coming soon</a>`;
   const note = config.linqNumber
     ? `Opens Messages addressed to ${config.linqNumber} with START pre-filled. First brief arrives in the thread immediately; subscribe for Mon–Fri 08:00 ET. Reply STOP any time to opt out, HANDOFF for a human.`
     : 'Linq number not configured yet (set LINQ_NUMBER) — the button activates automatically once the sandbox line is provisioned. The web demo below runs the same agent.';
+  const dataBadge = data.source === 'live-edgar'
+    ? `📡 live EDGAR · ${brief.scanned_count} filings`
+    : `🗂 snapshot ${escapeHtml(data.asOf || brief.date)}`;
+  const source = `<p class="sub data-source">Data: ${escapeHtml(brief.data_source)} · ${escapeHtml(brief.scanned_count)} filings scanned</p>`;
   return pageTemplate.replace('<!--START_BUTTON-->', start)
-    .replace('<p class="note" id="start-note"></p>', `<p class="note" id="start-note">${note}</p>`);
+    .replace('<p class="note" id="start-note"></p>', `<p class="note" id="start-note">${note}</p>`)
+    .replace('<span class="badge" id="data-badge">data: loading…</span>', `<span class="badge" id="data-badge">${dataBadge}</span>`)
+    .replace('<div id="signals">Loading live SEC EDGAR Form 4 feed…</div>', `<div id="signals">${source}${renderSignalCards(brief)}</div>`);
+}
+
+async function getEnrichedData() {
+  const data = await getSignals();
+  return { data, brief: await enrichBrief(buildBrief(data)) };
 }
 
 const json = (res, code, obj) => {
@@ -60,8 +76,9 @@ export const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' }); return res.end(); }
 
     if (req.method === 'GET' && path === '/') {
+      const { data, brief } = await getEnrichedData();
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      return res.end(renderPage());
+      return res.end(renderPage(data, brief));
     }
     if (req.method === 'GET' && path === '/demo') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(demoPage); }
     if (req.method === 'GET' && path === '/api/health') {
@@ -83,10 +100,9 @@ export const server = http.createServer(async (req, res) => {
       return json(res, 200, { ...stepfunStatus(), reply });
     }
     if (req.method === 'GET' && (path === '/api/brief.json' || path === '/brief.json')) {
-      const data = await getSignals();
-      const brief = enrichBrief(buildBrief(data));
+      const { data, brief } = await getEnrichedData();
       if (data.liveError) brief.live_error = sanitizeLiveError(data.liveError);
-      return json(res, 200, await brief);
+      return json(res, 200, brief);
     }
     if (req.method === 'GET' && path === '/api/signals') return json(res, 200, await getSignals());
     if (req.method === 'GET' && path === '/api/brief') {

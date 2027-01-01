@@ -17,6 +17,18 @@
   .note { font-size:.9rem; opacity:.75; text-align:center; }
   .signal { border:1px solid #8886; border-radius:12px; padding:12px 16px; margin:10px 0; overflow-wrap:anywhere; }
   .signal b.score { float:right; font-size:1.2rem; }
+  .signal .action { font-size:.75rem; font-weight:700; letter-spacing:.04em; border:1px solid #8886; border-radius:999px; padding:1px 7px; margin-left:6px; }
+  .one-line { margin:8px 0; }
+  .ai-status, .data-source { font-size:.85rem; opacity:.75; }
+  .explanations { border-top:1px solid #8886; margin-top:10px; padding-top:10px; }
+  .explanations summary { cursor:pointer; font-size:.9rem; font-weight:600; }
+  .explanation-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; padding-top:8px; }
+  .explanation-section h4 { margin:0 0 6px; font-size:.85rem; color:var(--accent); }
+  .explanation-section p { margin:6px 0; font-size:.9rem; line-height:1.55; }
+  .explanation-zh { opacity:.85; }
+  .lang { display:inline-block; font-size:.65rem; font-weight:700; opacity:.6; margin-right:6px; }
+  .zero-note-zh { margin-bottom:0; }
+  @media (max-width:600px) { .explanation-grid { grid-template-columns:1fr; gap:10px; } }
   .bubble { border-radius:18px; padding:10px 14px; margin:8px 0; max-width:92%; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
   .user { background:#0a84ff; color:#fff; margin-left:auto; }
   .agent { background:#8883; margin-right:auto; }
@@ -77,12 +89,6 @@ async function loadBadges() {
     $('#brain-badge').textContent = '🧠 brain status unavailable';
   }
 }
-async function loadSignals() {
-  const data = await (await fetch('/api/signals')).json();
-  $('#data-badge').textContent = data.source === 'live-edgar' ? `📡 live EDGAR · ${data.filingsScanned} filings` : `🗂 snapshot ${data.asOf}`;
-  $('#signals').innerHTML = `<p class="sub">${data.label}</p>` + data.signals.map(s =>
-    `<div class="signal"><b class="score">${s.score}/100</b><b>${s.ticker}</b> ${s.company} · ${s.direction.toUpperCase()} $${(s.valueUsd/1e6).toFixed(2)}M<br>${s.why}</div>`).join('');
-}
 function bubble(text, who) {
   const d = document.createElement('div');
   d.className = 'bubble ' + who; d.textContent = text;
@@ -97,7 +103,7 @@ async function send(text) {
 }
 $('#chat').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#msg').value; $('#msg').value=''; send(v); });
 document.querySelectorAll('.quick button').forEach(b => b.addEventListener('click', () => send(b.dataset.msg)));
-loadBadges(); loadSignals();
+loadBadges();
 </script>
 </body>
 </html>

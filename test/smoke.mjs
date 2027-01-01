@@ -9,6 +9,8 @@ delete process.env.STEPFUN_REASONING_EFFORT;
 delete process.env.STEPFUN_MAX_SIGNALS;
 delete process.env.STEPFUN_MAX_TOKENS;
 const { server } = await import('../src/server.js');
+const { buildBrief } = await import('../src/brief.js');
+const { renderSignalCards } = await import('../src/home.js');
 const { scoreFilings, parseForm4 } = await import('../src/sec.js');
 
 await new Promise((r) => server.listen(0, r));
@@ -37,6 +39,30 @@ check('GET / companion page with START button', () => {
   assert.match(page, /START/); assert.match(page, /Insider Signal Daily/);
   assert.match(page, /brain\.provider/); assert.match(page, /no model configured/);
   assert.doesNotMatch(page, /Nebius Token Factory|Nebius power-up/);
+  if (page.includes('<article class="signal">')) {
+    assert.match(page, /AI explanations unavailable — rule-based brief/);
+    assert.doesNotMatch(page, /class="explanations"/);
+  } else {
+    assert.match(page, /no open-market insider buys or sales passed the noise filters today/);
+  }
+});
+
+const fallbackBrief = buildBrief({ source: 'snapshot', filingsScanned: 1, signals: [{
+  ticker: 'TEST', company: 'Test Co', score: 50, valueUsd: 100, direction: 'buy', roles: ['CEO'],
+  people: [{ name: 'Test Insider', roles: ['CEO'], shares: 1, price: 100, valueUsd: 100 }],
+}] });
+fallbackBrief.ai_enrichment = { status: 'not-configured' };
+const fallbackCards = renderSignalCards(fallbackBrief);
+check('homepage fallback cards keep deterministic one-liner and never invent explanations', () => {
+  assert.match(fallbackCards, /AI explanations unavailable — rule-based brief/);
+  assert.match(fallbackCards, /Test Insider/);
+  assert.doesNotMatch(fallbackCards, /Why it matters|Skeptic|class="explanations"/);
+});
+const zeroCards = renderSignalCards(buildBrief({ source: 'snapshot', filingsScanned: 0, signals: [] }));
+check('homepage zero-signal cards preserve existing bilingual zero-result notes', () => {
+  assert.match(zeroCards, /Scanned 0 Form 4 filings; no open-market insider buys or sales passed the noise filters today\./);
+  assert.match(zeroCards, /已扫描 0 份 Form 4 申报；今日没有通过噪音过滤的公开市场内部人买入或卖出。/);
+  assert.doesNotMatch(zeroCards, /AI explanations unavailable/);
 });
 
 const start = await post('/api/turns', { from: '+15550001111', text: 'START' });
@@ -78,7 +104,8 @@ const briefJson = await get('/api/brief.json');
 check('GET /api/brief.json deterministic source and enrichment metadata', () => {
   assert.equal(briefJson.status, 200);
   assert.ok(briefJson.body.data_source);
-  assert.equal(briefJson.body.ai_enrichment.status, 'not-configured');
+  assert.ok(['not-configured', 'skipped-zero-signals'].includes(briefJson.body.ai_enrichment.status));
+  assert.equal(briefJson.body.ai_enrichment.status, briefJson.body.signals.length ? 'not-configured' : 'skipped-zero-signals');
   assert.equal(briefJson.body.ai_enrichment.signals_requested, briefJson.body.signals.length);
   assert.equal(briefJson.body.ai_enrichment.signals_enriched, 0);
   assert.deepEqual(Object.keys(briefJson.body.ai_enrichment.drop_reasons).sort(), ['invented-number', 'missing-item', 'name-mismatch', 'over-length']);
