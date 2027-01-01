@@ -2,6 +2,8 @@
 // No real credentials or network requests are used.
 import assert from 'node:assert';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 process.env.STEPFUN_API_KEY = randomUUID();
 process.env.STEPFUN_MODEL = 'step-5';
@@ -97,6 +99,18 @@ try {
     assert.deepEqual(status.lastCall.usage, { prompt_tokens: 11, completion_tokens: 22 });
     assert.equal(typeof status.lastCall.latencyMs, 'number');
     assert.ok(!JSON.stringify(status).includes(process.env.STEPFUN_API_KEY));
+  });
+
+  const page = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  const badgeSource = page.match(/function brainBadgeText\(brain\) \{[\s\S]*?\n\}/)?.[0];
+  assert.ok(badgeSource, 'homepage badge formatter exists');
+  const badgeText = vm.runInNewContext(`${badgeSource}; brainBadgeText;`);
+  check('homepage badge uses actual provider, model, latency, and honest fallback', () => {
+    assert.match(badgeText(stepfunStatus()), /step-5 via StepFun · last call \d+ ms/);
+    assert.equal(badgeText({ configured: true, provider: 'Custom Provider', model: 'custom-model', lastCall: { ok: true, latencyMs: 4081 } }), '🧠 custom-model via Custom Provider · last call 4081 ms');
+    assert.equal(badgeText({ configured: true, provider: 'Custom Provider', model: 'custom-model', lastCall: { ok: false, latencyMs: 123 } }), '🧠 custom-model via Custom Provider · last call failed 123 ms');
+    assert.equal(badgeText({ configured: false, provider: 'Unused Provider', model: 'unused-model' }), '🧠 rule-based fallback (no model configured)');
+    assert.doesNotMatch(page, /Nebius Token Factory|Nebius power-up/);
   });
 
   brief = fixture(1);

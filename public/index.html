@@ -62,11 +62,20 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
+function brainBadgeText(brain) {
+  if (!brain.configured) return '🧠 rule-based fallback (no model configured)';
+  const latency = Number.isFinite(brain.lastCall?.latencyMs) ? ` · last call${brain.lastCall.ok === false ? ' failed' : ''} ${brain.lastCall.latencyMs} ms` : '';
+  return `🧠 ${brain.model || 'model unavailable'} via ${brain.provider || 'unknown provider'}${brain.lastCall ? latency : ''}`;
+}
 async function loadBadges() {
-  const brain = await (await fetch('/api/brain')).json();
-  $('#brain-badge').textContent = brain.configured
-    ? `🧠 ${brain.model} via Nebius Token Factory${brain.lastCall ? ` · last call ${brain.lastCall.latencyMs} ms` : ''}`
-    : `🧠 rule-based engine (Nebius power-up dropped)`;
+  try {
+    const response = await fetch('/api/brain');
+    if (!response.ok) throw new Error('brain status unavailable');
+    const brain = await response.json();
+    $('#brain-badge').textContent = brainBadgeText(brain);
+  } catch {
+    $('#brain-badge').textContent = '🧠 brain status unavailable';
+  }
 }
 async function loadSignals() {
   const data = await (await fetch('/api/signals')).json();

@@ -35,6 +35,8 @@ check('GET /api/brain model + base url, no secret', () => {
 const page = await (await fetch(base + '/')).text();
 check('GET / companion page with START button', () => {
   assert.match(page, /START/); assert.match(page, /Insider Signal Daily/);
+  assert.match(page, /brain\.provider/); assert.match(page, /no model configured/);
+  assert.doesNotMatch(page, /Nebius Token Factory|Nebius power-up/);
 });
 
 const start = await post('/api/turns', { from: '+15550001111', text: 'START' });
