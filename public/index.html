@@ -222,6 +222,7 @@
     html { scroll-behavior:smooth; }
     .motion-ready [data-reveal] { opacity:0; transform:translate3d(0,16px,0); transition:opacity .5s ease,transform .5s ease; transition-delay:0ms; }
     .motion-ready [data-reveal].is-revealed { opacity:1; transform:translate3d(0,0,0); transition-delay:var(--reveal-delay,0ms); }
+    .motion-ready .is-instant,.motion-ready .is-instant * { transition:none!important; }
     .motion-ready .score-ring:not(.is-animated) .score-ring-value { stroke-dashoffset:100; }
     .motion-ready .score-bar:not(.is-animated) span,.motion-ready .score-breakdown:not(.is-animated) .score-component-track i { transform:scaleX(0); }
     .hero::before { animation:glow-pulse 7s ease-in-out infinite alternate; }
@@ -390,6 +391,8 @@ loadBadges();
   let sectionObserver;
   let scrollFrame = 0;
   let motionActive = false;
+  let lastScrollY = window.scrollY;
+  let scrollDirection = null;
 
   const listen = (query, handler) => {
     if (query.addEventListener) query.addEventListener('change', handler);
@@ -436,6 +439,39 @@ loadBadges();
     });
   }
 
+  function trackScrollDirection() {
+    const current = window.scrollY || document.documentElement.scrollTop;
+    if (current > lastScrollY) scrollDirection = 'down';
+    else if (current < lastScrollY) scrollDirection = 'up';
+    lastScrollY = current;
+  }
+
+  function viewportZone(entry) {
+    const rect = entry.boundingClientRect;
+    const rootTop = entry.rootBounds?.top ?? 0;
+    const rootBottom = entry.rootBounds?.bottom ?? window.innerHeight;
+    if (rect.top >= rootTop && rect.bottom > rootBottom) return 'below';
+    if (rect.bottom <= rootBottom && rect.top < rootTop) return 'above';
+    return 'inside';
+  }
+
+  function showInstant(element, visibleClass) {
+    element.classList.add('is-instant', visibleClass);
+    requestAnimationFrame(() => element.classList.remove('is-instant'));
+  }
+
+  function updateDirectionalTarget(entry, visibleClass) {
+    const element = entry.target;
+    const zone = viewportZone(entry);
+    if (entry.intersectionRatio >= 0.15) {
+      if (scrollDirection === 'down' && zone === 'below') element.classList.add(visibleClass);
+      else showInstant(element, visibleClass);
+    } else if (entry.intersectionRatio < 0.05) {
+      if (scrollDirection === 'up' && zone === 'below') element.classList.remove(visibleClass);
+      else if (zone === 'above') showInstant(element, visibleClass);
+    }
+  }
+
   function startObservers() {
     setStagger();
     revealObserver = new IntersectionObserver((entries, observer) => {
@@ -449,18 +485,16 @@ loadBadges();
 
     replayObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (entry.intersectionRatio >= 0.15) entry.target.classList.add('is-revealed');
-        else if (entry.intersectionRatio < 0.05) entry.target.classList.remove('is-revealed');
+        updateDirectionalTarget(entry, 'is-revealed');
       });
-    }, { threshold: [0.05, 0.15] });
+    }, { threshold: [0.05, 0.15], rootMargin: '0px 0px -10% 0px' });
     document.querySelectorAll('[data-reveal="replay"]').forEach((element) => replayObserver.observe(element));
 
     scoreObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (entry.intersectionRatio >= 0.15) entry.target.classList.add('is-animated');
-        else if (entry.intersectionRatio < 0.05) entry.target.classList.remove('is-animated');
+        updateDirectionalTarget(entry, 'is-animated');
       });
-    }, { threshold: [0.05, 0.15] });
+    }, { threshold: [0.05, 0.15], rootMargin: '0px 0px -10% 0px' });
     document.querySelectorAll('[data-animate="score"]').forEach((element) => scoreObserver.observe(element));
 
     countObserver = new IntersectionObserver((entries, observer) => {
@@ -512,6 +546,8 @@ loadBadges();
     if (motionQuery.matches || !('IntersectionObserver' in window)) return stopMotion();
     if (motionActive) return;
     motionActive = true;
+    lastScrollY = window.scrollY;
+    scrollDirection = null;
     root.setAttribute('data-motion-ready', 'true');
     root.classList.add('motion-ready');
     startObservers();
@@ -529,7 +565,7 @@ loadBadges();
     document.querySelectorAll('[data-count]').forEach((element) => {
       if (element.dataset.countFinal !== undefined) element.textContent = element.dataset.countFinal;
     });
-    document.querySelectorAll('.is-revealed,.is-animated').forEach((element) => element.classList.remove('is-revealed', 'is-animated'));
+    document.querySelectorAll('.is-revealed,.is-animated,.is-instant').forEach((element) => element.classList.remove('is-revealed', 'is-animated', 'is-instant'));
     setActiveSection('');
     topbar?.classList.remove('is-scrolled');
     if (progressBar) progressBar.style.transform = 'scaleX(0)';
@@ -537,7 +573,7 @@ loadBadges();
     requestScrollTick();
   }
 
-  window.addEventListener('scroll', requestScrollTick, { passive: true });
+  window.addEventListener('scroll', () => { trackScrollDirection(); requestScrollTick(); }, { passive: true });
   window.addEventListener('resize', requestScrollTick, { passive: true });
   listen(mobileQuery, () => { if (!motionQuery.matches) setStagger(); });
   listen(motionQuery, () => motionQuery.matches ? stopMotion() : startMotion());
