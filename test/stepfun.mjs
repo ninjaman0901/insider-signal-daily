@@ -14,6 +14,7 @@ process.env.STEPFUN_MAX_TOKENS = '2000';
 process.env.SEC_CACHE_MS = '50';
 
 const { enrichBrief, stepfunChat, stepfunStatus } = await import('../src/stepfun.js');
+const { enrichEvents, enrichStakes } = await import('../src/intelligence.js');
 const { buildBrief } = await import('../src/brief.js');
 const { renderSignalCards } = await import('../src/home.js');
 const { config } = await import('../src/config.js');
@@ -64,6 +65,16 @@ const answer = (signal, overrides = {}) => ({
   ...overrides,
 });
 const respond = (items) => () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(items) } }], usage: { prompt_tokens: 11, completion_tokens: 22 } }) });
+const summaryAnswer = (record) => ({
+  id: record.id,
+  summary_en: 'The filing describes a material corporate event.',
+  summary_zh: '申报披露了重要的公司事件。',
+});
+const deskResponder = (options) => {
+  const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
+  const items = payload.signals ? payload.signals.map((signal) => answer(signal)) : payload.records.map((record) => summaryAnswer(record));
+  return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(items) } }], usage: { prompt_tokens: 7, completion_tokens: 9 } }) };
+};
 
 try {
   let brief = fixture();
@@ -131,6 +142,66 @@ try {
     assert.match(page, /\.stat strong[^}]*font-size:30px/);
     assert.match(page, /\.score-ring-track[^}]*stroke:rgba\(255,255,255,\.12\)/);
     assert.match(page, /\.score-ring circle[^}]*stroke-width:8/);
+    assert.doesNotMatch(page, /animateCounts/);
+  });
+
+  const eventFeed = { source: 'test-edgar-events', events: [{
+    accession: '0000000000-26-000001', form_type: '8-K', filed: '2026-12-31', company: 'Test Co', ticker: 'TEST',
+    item_codes: [{ code: '2.02', label: 'Earnings' }], url: 'https://www.sec.gov/test', one_line_en: 'Test Co filed an earnings event.', one_line_zh: '测试公司提交了盈利事件。',
+  }] };
+  const beforeEventSummary = calls;
+  handler = deskResponder;
+  const [eventSummaryA, eventSummaryB] = await Promise.all([enrichEvents(eventFeed), enrichEvents(eventFeed)]);
+  check('event summaries are batched, validated, cached, and single-flight', () => {
+    assert.equal(calls - beforeEventSummary, 1);
+    assert.equal(eventSummaryA.ai_enrichment.status, 'enriched');
+    assert.equal(eventSummaryA.ai_enrichment.records_enriched, 1);
+    assert.equal(eventSummaryA.events[0].summary_en, 'The filing describes a material corporate event.');
+    assert.equal(eventSummaryB.events[0].summary_zh, '申报披露了重要的公司事件。');
+    assert.match(requests.at(-1).body.messages[0].content, /Form 8-K events/);
+    assert.match(requests.at(-1).body.messages[0].content, /forbid ALL numerals/);
+  });
+
+  handler = (options) => {
+    const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
+    const items = payload.records.map((record) => ({ ...summaryAnswer(record), summary_en: 'A fabricated 75% move.' }));
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(items) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }) };
+  };
+  const invalidEventFeed = { ...eventFeed, events: [{ ...eventFeed.events[0], accession: '0000000000-26-000002' }] };
+  const invalidSummary = await enrichEvents(invalidEventFeed);
+  check('invented numerals in event summaries are dropped and reported', () => {
+    assert.equal(invalidSummary.ai_enrichment.status, 'partial-enriched');
+    assert.equal(invalidSummary.ai_enrichment.drop_reasons['invented-number'], 1);
+    assert.equal(invalidSummary.events[0].summary_en, undefined);
+    assert.ok(invalidSummary.events[0].one_line_en);
+  });
+
+  handler = (options) => {
+    const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
+    const items = payload.records.map((record) => {
+      const item = summaryAnswer(record);
+      delete item.summary_zh;
+      return item;
+    });
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(items) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }) };
+  };
+  const missingFieldFeed = { ...eventFeed, events: [{ ...eventFeed.events[0], accession: '0000000000-26-000004' }] };
+  const missingFieldSummary = await enrichEvents(missingFieldFeed);
+  check('missing model fields are dropped instead of treated as valid summaries', () => {
+    assert.equal(missingFieldSummary.ai_enrichment.status, 'partial-enriched');
+    assert.equal(missingFieldSummary.ai_enrichment.drop_reasons['missing-item'], 1);
+    assert.equal(missingFieldSummary.events[0].summary_en, undefined);
+    assert.equal(missingFieldSummary.events[0].summary_zh, undefined);
+  });
+
+  handler = () => ({ ok: false, status: 402 });
+  const creditFeed = { ...eventFeed, events: [{ ...eventFeed.events[0], accession: '0000000000-26-000003' }] };
+  const creditFallback = await enrichEvents(creditFeed);
+  check('credit/HTTP failures keep deterministic event output with honest status', () => {
+    assert.equal(creditFallback.ai_enrichment.status, 'fallback-http-402');
+    assert.equal(creditFallback.ai_enrichment.retry_error_type, 'http-402');
+    assert.equal(creditFallback.events[0].summary_en, undefined);
+    assert.ok(creditFallback.events[0].one_line_en);
   });
 
   brief = fixture(1);
@@ -371,10 +442,7 @@ try {
   });
 
   await new Promise((resolve) => server.listen(0, resolve));
-  handler = (options) => {
-    const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
-    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(payload.signals.map((s) => answer(s))) } }], usage: { prompt_tokens: 7, completion_tokens: 9 } }) };
-  };
+  handler = deskResponder;
   const base = `http://127.0.0.1:${server.address().port}`;
   const health = await (await fetch(`${base}/api/health`)).json();
   const endpointBrief = await (await fetch(`${base}/api/brief.json`)).json();
@@ -391,6 +459,14 @@ try {
   });
   const previousCacheMs = config.secCacheMs;
   config.secCacheMs = 5000;
+  const endpointEvents = await (await fetch(`${base}/api/events.json`)).json();
+  const endpointStakes = await (await fetch(`${base}/api/stakes.json`)).json();
+  check('events and stakes endpoints return validated bilingual summaries', () => {
+    assert.equal(endpointEvents.ai_enrichment.status, 'enriched');
+    assert.ok(endpointEvents.events.some((event) => event.summary_en && event.summary_zh));
+    assert.equal(endpointStakes.ai_enrichment.status, 'enriched');
+    assert.ok(endpointStakes.stakes.some((stake) => stake.summary_en && stake.summary_zh));
+  });
   const beforeHomepage = calls;
   const homepage = await (await fetch(`${base}/`)).text();
   const repeatedBrief = await (await fetch(`${base}/api/brief.json`)).json();
@@ -417,6 +493,12 @@ try {
     assert.match(homepage, /aria-valuemin="0" aria-valuemax="100"/);
     assert.match(homepage, /data-count="/);
     assert.match(homepage, /Data:.*filings scanned/);
+    assert.match(homepage, /class="hero-coverage"/);
+    assert.match(homepage, /class="proof-card"/);
+    assert.match(homepage, /id="events"/);
+    assert.match(homepage, /id="stakes"/);
+    assert.match(homepage, /Step 5 summary/);
+    assert.doesNotMatch(homepage, /animateCounts/);
     const hero = homepage.match(/<aside class="hero-signal"[\s\S]*?<\/aside>/)?.[0];
     assert.ok(hero, 'featured top signal is server-rendered');
     assert.ok(hero.includes(endpointBrief.signals[0].ticker));

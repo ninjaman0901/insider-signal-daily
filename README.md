@@ -1,7 +1,9 @@
 # Insider Signal Daily v2
 
-SEC Form 4 insider-buying signals, filtered and scored, delivered over
-iMessage. Merry Shipmas entry: **Linq** (main) + **StepFun Step 5** + **Shelled AI**
+SEC intelligence desk for **who’s buying**, **what happened**, and **who’s
+pushing**: Form 4 insider signals, Form 8-K events, and SC 13D/G activist
+stakes, delivered over iMessage. Merry Shipmas entry:
+**Linq** (main) + **StepFun Step 5** + **Shelled AI**
 (power-ups). v2 fixes the v1 tester feedback: real START button to the Linq
 number, live EDGAR data instead of a stale snapshot, model + latency badge,
 explicit first-brief timing, clear STOP/HANDOFF semantics, no clipped bubbles.
@@ -15,25 +17,29 @@ explicit first-brief timing, clear STOP/HANDOFF semantics, no clipped bubbles.
 The SEC EDGAR Form 4 data, parsing, filtering, scoring, and delivery pipeline
 pre-existed this step from a previous hackathon. The new **StepUp core built
 with Step Code** is the runtime **Step 5 enrichment**: live bilingual
-why-it-matters and skeptic-rebuttal explanations generated from the existing
-deterministic SEC signals, with validation, caching, and honest fallbacks.
+why-it-matters and skeptic-rebuttal explanations plus event/stake summaries,
+with validation, caching, retries, and honest fallbacks. Form 8-K and SC 13D/G
+feeds, transparent score components, rolling cluster detection, share cards,
+and the agent tool surface are new in this phase.
 
 ## How it works
 
-1. **Data** — live SEC EDGAR Form 4 feed (`browse-edgar getcurrent` Atom →
-   per-filing ownership XML), proper User-Agent, 15-min cache. If EDGAR is
-   unreachable it falls back to the labelled **2026-12-11 snapshot** (never
-   passed off as live).
+1. **Data** — live SEC EDGAR Form 4, Form 8-K, and SC 13D/13G feeds, proper
+   User-Agent, 15-minute caches, and single-flight feed requests. If EDGAR is
+   unreachable each feed falls back to a labelled snapshot of real filings
+   (never passed off as live).
 2. **Scoring** — drops noise (option exercises `M`, tax withholding `F`,
    grants `A`, gifts `G`, 10b5-1 plans); scores open-market buys by size,
    insider role (CEO/CFO/Chair/Director/10% owner) and cluster buying.
    Sales are capped as weak signal.
 3. **Brain** — **StepFun Step 5** generates live bilingual why-it-matters and
-   skeptic explanations from deterministic SEC fields only (default model
-   `step-5`, base URL `https://api.stepfun.ai/v1`, override with `STEPFUN_MODEL`
-   and `STEPFUN_BASE_URL`). Responses are validated, cached for 15 minutes,
-   and single-flight deduplicated. Without `STEPFUN_API_KEY` (or on a model
-   error) briefs stay rule-based and say so honestly. Nebius is history only.
+   skeptic explanations for Form 4, plus bilingual one-line summaries for top
+   8-K events and activist stakes, from deterministic SEC fields only (default
+   model `step-5`, base URL `https://api.stepfun.ai/v1`, override with
+   `STEPFUN_MODEL` and `STEPFUN_BASE_URL`). Responses are validated, forbid
+   invented numerals, cached for 15 minutes, retried for missing records, and
+   single-flight deduplicated. Without `STEPFUN_API_KEY` (or on a model error)
+   output stays deterministic and says so honestly. Nebius is history only.
 4. **Channel** — Linq Partner API v3 (`https://api.linqapp.com/api/partner/v3`):
    inbound `message.received` webhooks at `POST /webhooks/linq`
    (Standard Webhooks signature verified when `LINQ_WEBHOOK_SECRET` is set),
@@ -63,9 +69,24 @@ English and 中文 briefs are both supported (`SUBSCRIBE 中文`, or just text i
 - `POST /api/turns` — `{from, text}` → `{reply}` (same brain as iMessage; for testing)
 - `GET /api/brain` — provider, base URL, active model id, mode, last-call latency (no secrets)
 - `GET /api/signals` — scored signals with source label
+- `GET /api/events.json` — recent Form 8-K events, item labels, and validated Step 5 summaries
+- `GET /api/stakes.json` — recent SC 13D/13G reporting-person stakes and validated Step 5 summaries
 - `GET /api/brief?lang=en|zh` — today's brief + which path produced it
 - `GET /api/brief.json` — deterministic signals plus validated Step 5 explanations
+- `GET /card/:ticker` — standalone screenshot-friendly signal card with OG metadata
+- `GET /api/tools.json` — agent-discovery manifest for brief, events, and stakes
 - `POST /webhooks/linq` — Linq inbound webhook (payload shape documented in `src/linq.js`)
+
+## For agents
+
+Start with `GET /api/tools.json`. It describes three read-only tools:
+`get_brief` (`/api/brief.json`), `get_events` (`/api/events.json`), and
+`get_stakes` (`/api/stakes.json`), including descriptions, parameter schemas,
+and example response shapes. All endpoints allow CORS and require no API key.
+Raw SEC values remain separate from optional validated Step 5 summaries;
+always preserve `data_source`/`source`, `ai_enrichment.status`, and any
+`live_error` when relaying results. Missing stake percentages are omitted,
+not estimated. Treat all output as information, not financial advice.
 
 ## Run locally
 
@@ -75,6 +96,7 @@ node src/server.js     # or: npm start   → http://localhost:3000
 npm test               # smoke test: boots server, exercises all endpoints
 npm run smoke          # original endpoint smoke test only
 npm run test:stepfun   # mocked Step 5 validation, cache, and agent tests
+npm run test:intel     # mocked EDGAR parser and snapshot-fallback tests
 ```
 
 No dependencies, no `npm install` needed (Node ≥ 18).

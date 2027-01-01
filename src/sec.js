@@ -59,24 +59,98 @@ export function parseForm4(xml) {
 
 function roleWeight(roles) {
   const r = roles.join(' ').toLowerCase();
-  if (/chief executive|ceo|president/.test(r)) return 22;
-  if (/chief financial|cfo/.test(r)) return 20;
-  if (/chair/.test(r)) return 16;
-  if (/10% owner/.test(r)) return 14;
-  if (/director/.test(r)) return 12;
-  if (/officer|chief|vp|vice/.test(r)) return 10;
-  return 6;
+  if (/chief executive|ceo|president/.test(r)) return 25;
+  if (/chief financial|cfo/.test(r)) return 23;
+  if (/chair/.test(r)) return 20;
+  if (/10% owner/.test(r)) return 18;
+  if (/director/.test(r)) return 15;
+  if (/officer|chief|vp|vice/.test(r)) return 12;
+  return 8;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CLUSTER_WINDOW_DAYS = 14;
+
+function transactionTime(value) {
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
+function eligibleTransaction(filing, transaction) {
+  return !filing.is10b51 && !NOISE_CODES.has(transaction.code)
+    && transaction.valueUsd > 0 && (transaction.code === 'P' || transaction.code === 'S');
+}
+
+// Maximum unique buyers seen in any inclusive 14-day window for each ticker.
+export function detectClusterBuys(filings) {
+  const byTicker = new Map();
+  for (const filing of filings) {
+    if (!filing.ticker) continue;
+    for (const transaction of filing.txns || []) {
+      if (!eligibleTransaction(filing, transaction) || transaction.code !== 'P') continue;
+      const time = transactionTime(transaction.date);
+      if (time === null) continue;
+      if (!byTicker.has(filing.ticker)) byTicker.set(filing.ticker, []);
+      byTicker.get(filing.ticker).push({ insider: filing.insider, time });
+    }
+  }
+  const clusters = new Map();
+  for (const [ticker, events] of byTicker) {
+    events.sort((a, b) => a.time - b.time || a.insider.localeCompare(b.insider));
+    let left = 0;
+    let best = null;
+    const counts = new Map();
+    for (let right = 0; right < events.length; right++) {
+      const current = events[right];
+      counts.set(current.insider, (counts.get(current.insider) || 0) + 1);
+      while (current.time - events[left].time > CLUSTER_WINDOW_DAYS * DAY_MS) {
+        const oldest = events[left++];
+        const count = counts.get(oldest.insider) - 1;
+        if (count <= 0) counts.delete(oldest.insider); else counts.set(oldest.insider, count);
+      }
+      if (!best || counts.size > best.count) {
+        best = { count: counts.size, start: events[left].time, end: current.time, insiders: [...counts.keys()].sort() };
+      }
+    }
+    if (best) clusters.set(ticker, {
+      detected: best.count >= 2,
+      count: best.count,
+      window_days: CLUSTER_WINDOW_DAYS,
+      start: new Date(best.start).toISOString().slice(0, 10),
+      end: new Date(best.end).toISOString().slice(0, 10),
+      insiders: best.insiders,
+    });
+  }
+  return clusters;
+}
+
+function scoreComponents(total, roles, direction, clusterCount) {
+  const isBuy = direction === 'buy';
+  const base = isBuy ? 20 : 10;
+  const sizeMax = isBuy ? 30 : 15;
+  const roleMax = isBuy ? 25 : 15;
+  const clusterMax = isBuy ? 20 : 0;
+  const size = Math.min(sizeMax, Math.round(Math.log10(Math.max(10, total)) * (isBuy ? 4 : 2)));
+  const role = Math.min(roleMax, roleWeight(roles));
+  const cluster = isBuy && clusterCount >= 2 ? Math.min(clusterMax, 10 + (clusterCount - 2) * 5) : 0;
+  const components = [
+    { key: 'base', label: 'Base', points: base, max: base },
+    { key: 'value_size', label: 'Value size', points: size, max: sizeMax },
+    { key: 'role_weight', label: 'Role weight', points: role, max: roleMax },
+    { key: 'cluster_bonus', label: 'Cluster bonus', points: cluster, max: clusterMax },
+  ];
+  return { components, score: components.reduce((sum, component) => sum + component.points, 0) };
 }
 
 // Group filings by ticker, keep open-market buys (P) as primary signal and
 // open-market sales (S) as low-score context. Drop noise codes + 10b5-1.
 export function scoreFilings(filings) {
+  const clusters = detectClusterBuys(filings);
   const byTicker = new Map();
   for (const f of filings) {
     if (!f.ticker) continue;
     for (const t of f.txns) {
-      if (NOISE_CODES.has(t.code) || f.is10b51 || t.valueUsd <= 0) continue;
-      if (t.code !== 'P' && t.code !== 'S') continue;
+      if (!eligibleTransaction(f, t)) continue;
       const key = f.ticker;
       if (!byTicker.has(key))
         byTicker.set(key, { ticker: f.ticker, company: f.company, buyUsd: 0, sellUsd: 0, buyers: new Map(), sellers: new Map() });
@@ -93,23 +167,24 @@ export function scoreFilings(filings) {
     const people = [...(isBuy ? g.buyers : g.sellers).values()];
     const total = isBuy ? g.buyUsd : g.sellUsd;
     if (!people.length || total <= 0) continue;
-    let score = 30 + Math.min(30, Math.log10(total) * 4); // size
-    score += Math.max(...people.map((p) => roleWeight(p.roles))); // best role
-    if (isBuy && people.length >= 2) score += 12 + Math.min(10, (people.length - 2) * 5); // cluster
-    if (!isBuy) score = Math.min(score, 45); // sales are weak signal
-    score = Math.round(Math.max(5, Math.min(97, score)));
+    const roles = [...new Set(people.flatMap((p) => p.roles))];
+    const cluster = clusters.get(g.ticker) || { detected: false, count: 0, window_days: CLUSTER_WINDOW_DAYS };
+    const { components, score } = scoreComponents(total, roles, isBuy ? 'buy' : 'sell', cluster.count);
     const roundedTotal = Math.round(total);
     const names = people.map((p) => `${p.name}${p.roles.length ? ` (${p.roles.join(', ')})` : ''}`);
+    const clusterPrefix = isBuy && cluster.detected ? `Cluster buy ×${cluster.count}: ` : '';
     signals.push({
       ticker: g.ticker, company: g.company, score,
+      score_components: components,
+      cluster,
       valueUsd: roundedTotal, direction: isBuy ? 'buy' : 'sell',
-      insiders: names, roles: [...new Set(people.flatMap((p) => p.roles))],
+      insiders: names, roles,
       people: people.map((p) => ({ name: p.name, roles: p.roles, shares: Math.round(p.shares), price: p.shares ? +(p.usd / p.shares).toFixed(4) : 0, valueUsd: Math.round(p.usd) })),
       why: isBuy
-        ? `${people.length > 1 ? `Cluster buy: ${people.length} insiders` : 'Open-market buy'} totalling ${formatUsd(roundedTotal)} (${names.join('; ')}).`
+        ? `${clusterPrefix}${people.length > 1 && !cluster.detected ? `Multiple insiders bought` : 'Open-market buy'} totalling ${formatUsd(roundedTotal)} (${names.join('; ')}).`
         : `Open-market sale of ${formatUsd(roundedTotal)} (${names.join('; ')}) — sales are a weaker signal than buys.`,
       whyZh: isBuy
-        ? `${people.length > 1 ? `${people.length} 名内部人集中买入` : '公开市场买入'}，合计 ${formatUsd(roundedTotal)}（${names.join('；')}）。`
+        ? `${clusterPrefix ? `集中买入 ×${cluster.count}：` : ''}${people.length > 1 && !cluster.detected ? '多名内部人买入' : '公开市场买入'}，合计 ${formatUsd(roundedTotal)}（${names.join('；')}）。`
         : `公开市场卖出 ${formatUsd(roundedTotal)}（${names.join('；')}）——卖出信号弱于买入。`,
     });
   }

@@ -10,7 +10,7 @@ delete process.env.STEPFUN_MAX_SIGNALS;
 delete process.env.STEPFUN_MAX_TOKENS;
 const { server } = await import('../src/server.js');
 const { buildBrief } = await import('../src/brief.js');
-const { renderSignalCards } = await import('../src/home.js');
+const { renderEventCards, renderSignalCards, renderStakeCards } = await import('../src/home.js');
 const { scoreFilings, parseForm4 } = await import('../src/sec.js');
 
 await new Promise((r) => server.listen(0, r));
@@ -48,6 +48,12 @@ check('GET / companion page with START button', () => {
   assert.match(page, /View brief\.json/);
   assert.match(page, /class="proof-links"/);
   assert.match(page, /class="hero-signal"/);
+  assert.match(page, /class="hero-coverage"/);
+  assert.match(page, /class="proof-card"/);
+  assert.match(page, /id="events"/);
+  assert.match(page, /id="stakes"/);
+  assert.match(page, /AI summaries unavailable — deterministic filings only/);
+  assert.doesNotMatch(page, /animateCounts/);
   assert.match(page, /data-count="/);
   assert.match(page, /aria-valuenow="/);
   assert.doesNotMatch(page, /Nebius Token Factory|Nebius power-up/);
@@ -57,6 +63,71 @@ check('GET / companion page with START button', () => {
   } else {
     assert.match(page, /no open-market insider buys or sales passed the noise filters today/);
   }
+});
+
+const eventsResponse = await fetch(base + '/api/events.json');
+const eventsJson = await eventsResponse.json();
+check('GET /api/events.json returns CORS snapshot fallback without fake summaries', () => {
+  assert.equal(eventsResponse.status, 200);
+  assert.equal(eventsResponse.headers.get('access-control-allow-origin'), '*');
+  assert.equal(eventsJson.source, 'snapshot-events');
+  assert.equal(eventsJson.ai_enrichment.status, 'not-configured');
+  assert.ok(eventsJson.events.length > 0);
+  assert.ok(eventsJson.events.every((event) => event.item_codes.length && !event.summary_en));
+  assert.ok(eventsJson.live_error);
+  assert.doesNotMatch(eventsJson.live_error, /https?:\/\/|Bearer|sk-/);
+});
+
+const stakesResponse = await fetch(base + '/api/stakes.json');
+const stakesJson = await stakesResponse.json();
+check('GET /api/stakes.json returns CORS snapshot fallback and omits unparseable stakes', () => {
+  assert.equal(stakesResponse.status, 200);
+  assert.equal(stakesResponse.headers.get('access-control-allow-origin'), '*');
+  assert.equal(stakesJson.source, 'snapshot-stakes');
+  assert.equal(stakesJson.ai_enrichment.status, 'not-configured');
+  assert.ok(stakesJson.stakes.length > 0);
+  assert.ok(stakesJson.stakes.every((stake) => stake.filer && stake.subject_company && !stake.summary_en));
+  assert.ok(stakesJson.stakes.every((stake) => !Object.hasOwn(stake, 'stake_percent') || Number.isFinite(stake.stake_percent)));
+  assert.ok(stakesJson.live_error);
+});
+
+const toolsResponse = await fetch(base + '/api/tools.json');
+const toolsJson = await toolsResponse.json();
+check('GET /api/tools.json exposes CORS agent tool manifest', () => {
+  assert.equal(toolsResponse.status, 200);
+  assert.equal(toolsResponse.headers.get('access-control-allow-origin'), '*');
+  assert.deepEqual(toolsJson.tools.map((tool) => tool.name), ['get_brief', 'get_events', 'get_stakes']);
+  assert.ok(toolsJson.tools.every((tool) => tool.description && tool.params && tool.example_response_shape));
+});
+
+const shareResponse = await fetch(base + '/card/TEAM');
+const shareHtml = await shareResponse.text();
+check('GET /card/:ticker returns standalone OG signal card', () => {
+  assert.equal(shareResponse.status, 200);
+  assert.match(shareResponse.headers.get('content-type'), /text\/html/);
+  assert.match(shareHtml, /property="og:title"/);
+  assert.match(shareHtml, /property="og:image"/);
+  assert.match(shareHtml, /class="ring"/);
+  assert.match(shareHtml, /class="why zh"/);
+  assert.match(shareHtml, /TEAM/);
+});
+const shareSvg = await fetch(base + '/card/TEAM.svg');
+const shareSvgBody = await shareSvg.text();
+check('GET /card/:ticker.svg returns standalone OG image', () => {
+  assert.equal(shareSvg.status, 200);
+  assert.match(shareSvg.headers.get('content-type'), /image\/svg\+xml/);
+  assert.match(shareSvgBody, /<svg/);
+});
+
+const fallbackEvents = renderEventCards({ events: [{ company: 'Test Co', form_type: '8-K', filed: '2026-12-31', item_codes: [{ code: '2.02', label: 'Earnings' }], one_line_en: 'Test Co filed an earnings event.' }], ai_enrichment: { status: 'not-configured' } });
+const fallbackStakes = renderStakeCards({ stakes: [{ subject_company: 'Test Issuer', filer: 'Test Filer', form_type: 'SC 13D', filed: '2026-12-31', accession: 'test', one_line_en: 'Test Filer reported a stake.' }], ai_enrichment: { status: 'not-configured' } });
+check('homepage event and stake fallback cards never invent AI summaries', () => {
+  assert.match(fallbackEvents, /AI summaries unavailable — deterministic filings only/);
+  assert.match(fallbackEvents, /Test Co filed an earnings event/);
+  assert.doesNotMatch(fallbackEvents, /Step 5 summary|class="explanations"/);
+  assert.match(fallbackStakes, /AI summaries unavailable — deterministic filings only/);
+  assert.match(fallbackStakes, /Stake % unavailable/);
+  assert.doesNotMatch(fallbackStakes, /Step 5 summary|class="explanations"/);
 });
 
 const fallbackBrief = buildBrief({ source: 'snapshot', filingsScanned: 1, signals: [{

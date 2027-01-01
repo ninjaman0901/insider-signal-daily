@@ -18,7 +18,7 @@ export function stepfunStatus() {
   };
 }
 
-function failure(error) {
+export function stepfunFailure(error) {
   const type = error.status?.startsWith('fallback-http-')
     ? error.status.replace('fallback-', '')
     : error.status === 'fallback-timeout' ? 'timeout'
@@ -104,8 +104,8 @@ function fingerprint(signal) {
 }
 
 // Explanations are qualitative: deterministic fields carry every number.
-function safeText(value, max) {
-  if (typeof value !== 'string') return '';
+export function safeText(value, max) {
+  if (typeof value !== 'string') return { reason: 'missing-item' };
   const text = value.trim();
   if (!text) return { reason: 'missing-item' };
   if (/\p{Nd}/u.test(text) || /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen)\b/i.test(text)) {
@@ -118,7 +118,7 @@ function safeText(value, max) {
 const pairKey = (item) => JSON.stringify([item?.ticker, item?.insider_name]);
 
 // Model must emit only an array; accept a fenced array defensively, nothing else.
-function parseArray(content) {
+export function parseArray(content) {
   let text = content.trim();
   const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   if (fence) text = fence[1].trim();
@@ -238,7 +238,7 @@ async function requestEnrichment(entries) {
     } catch (err) {
       latencyMs += Date.now() - started;
       lastError = err;
-      retryError = failure(err);
+      retryError = stepfunFailure(err);
       if (err.status === 'not-configured' || attempt === 2) {
         if (!enriched.size) { err.attempts = attempts; throw err; }
         break;
@@ -287,7 +287,7 @@ export async function enrichBrief(brief) {
       cache.set(key, { at: Date.now(), enrichment: result.enrichment, signals: result.enriched });
       return result;
     }).catch((err) => {
-      const reason = failure(err);
+      const reason = stepfunFailure(err);
       const result = { enrichment: metadata(reason.status, { error: reason.error, signals_requested: selected.length, attempts: err.attempts || 0, retry_error_type: reason.type }), enriched: new Map() };
       cache.set(key, { at: Date.now(), enrichment: result.enrichment, signals: result.enriched });
       return result;

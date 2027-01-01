@@ -1,0 +1,39 @@
+// Plain-English labels for SEC Form 8-K item codes.
+export const EVENT_ITEM_LABELS = {
+  '1.01': 'Entry into a material definitive agreement',
+  '1.02': 'Termination of a material definitive agreement',
+  '1.03': 'Bankruptcy or receivership',
+  '1.04': 'Mine safety — reporting of shutdowns and patterns of violations',
+  '1.05': 'Material cybersecurity incidents',
+  '2.01': 'Completion of acquisition or disposition of assets',
+  '2.02': 'Results of operations and financial condition (earnings)',
+  '2.03': 'Creation of a direct financial obligation',
+  '2.04': 'Triggering events that accelerate or increase a direct financial obligation',
+  '2.05': 'Costs associated with exit or disposal activities',
+  '2.06': 'Material impairments',
+  '3.01': 'Notice of delisting or failure to satisfy a continued listing rule',
+  '3.02': 'Unregistered sales of equity securities',
+  '3.03': 'Material modification to rights of security holders',
+  '4.01': 'Changes in registrant’s certifying accountant',
+  '4.02': 'Non-reliance on previously issued financial statements',
+  '5.01': 'Changes in control of registrant',
+  '5.02': 'Departure or election of directors or certain officers',
+  '5.03': 'Amendments to articles of incorporation or bylaws; change in fiscal year',
+  '5.04': 'Temporary suspension of trading under registrant’s employee benefit plans',
+  '5.05': 'Amendments to the registrant’s code of ethics',
+  '5.06': 'Change in shell company status',
+  '5.07': 'Submission of matters to a vote of security holders',
+  '5.08': 'Shareholder director nominations',
+  '6.01': 'ABS informational and computational material',
+  '6.02': 'Change of servicer or trustee',
+  '6.03': 'Change in credit enhancement or other external support',
+  '6.04': 'Failure to make a required distribution',
+  '6.05': 'Securities Act updating disclosure',
+  '7.01': 'Regulation FD disclosure',
+  '8.01': 'Other events',
+  '9.01': 'Financial statements and exhibits',
+};
+
+export function eventItemLabel(code, fallback = '') {
+  return EVENT_ITEM_LABELS[code] || fallback || `SEC Form 8-K item ${code}`;
+}

@@ -13,6 +13,8 @@ export function buildBrief(data, now = new Date()) {
         ticker: s.ticker, company: s.company, insider_name: p.name, role,
         action: s.direction, shares: p.shares, price: p.price,
         value_usd: p.valueUsd, score: s.score,
+        score_components: s.score_components || [{ key: 'total', label: 'Score', points: s.score, max: 100 }],
+        cluster: s.cluster || { detected: false, count: 0, window_days: 14 },
         one_line_en: `${p.name} (${role}) ${s.direction === 'buy' ? 'bought' : 'sold'} ${p.shares.toLocaleString('en-US')} shares of ${s.ticker} for ${formatUsd(p.valueUsd)} — signal score ${s.score}/100.`,
         one_line_zh: `${p.name}（${role}）${s.direction === 'buy' ? '买入' : '卖出'} ${s.ticker} ${p.shares.toLocaleString('en-US')} 股，金额 ${formatUsd(p.valueUsd)}，信号分 ${s.score}/100。`,
       });
