@@ -70,6 +70,11 @@ check('proof band uses coverage counts and a mono endpoint row instead of hero s
 
 check('conversation keeps asymmetric bubbles but removes outer card chrome and fake samples', () => {
   assert.match(html, /class="chat-panel"/);
+  assert.match(html, /class="chat-panel" data-reveal="replay"/);
+  assert.match(html, /class="chat-head" data-reveal="replay" data-motion-block/);
+  assert.match(html, /id="thread" data-reveal="replay" data-motion-block/);
+  assert.match(html, /class="quick" data-reveal="replay" data-motion-block/);
+  assert.match(html, /id="chat" data-reveal="replay" data-motion-block/);
   assert.match(html, /class="empty-chat"/);
   assert.doesNotMatch(html, /chat-samples|Example interaction/);
   assert.match(html, /\.chat-panel \{[^}]*border:0;[^}]*border-radius:0;/);
@@ -84,7 +89,10 @@ check('motion keeps early opaque nav, reserve-zone hysteresis, sticky sidebar, a
   assert.match(html, /trackScrollDirection/);
   assert.match(html, /viewportHeight \* 0\.85/);
   assert.match(html, /viewportHeight \* 0\.88/);
-  assert.match(html, /motionSentinel/);
+  assert.match(html, /collectMotionBlocks/);
+  assert.match(html, /collectReplayTargets/);
+  assert.match(html, /classList\.add\('motion-target'\)/);
+  assert.match(html, /data-motion-block/);
   assert.match(html, /pendingInstant/);
   assert.match(html, /\.desk-sidebar \{ position:sticky;/);
   assert.match(html, /dataset\.counted === 'true'/);
@@ -113,7 +121,23 @@ check('hero, stat strip, and insider signal cards keep their existing presentati
   assert.doesNotMatch(renderHomeStats(brief), /data-reveal/);
   const cards = renderSignalCards(brief);
   assert.match(cards, /class="signal" data-reveal="replay"/);
+  assert.match(cards, /class="signal-header" data-motion-block/);
+  assert.match(cards, /class="score-breakdown" data-animate="score" data-motion-block/);
+  assert.match(cards, /class="one-line" data-motion-block/);
   assert.doesNotMatch(cards, /event-row|stakes-table|proof-band/);
+});
+
+check('source, notice, empty, proof, and footer content all carry replay coverage', () => {
+  assert.match(html, /class="proof-mini" data-reveal="replay"/);
+  assert.match(html, /<footer data-reveal="replay">/);
+  assert.match(html, /class="proof-metrics" data-motion-block/);
+  assert.match(html, /class="proof-links" data-motion-block/);
+  const emptySignals = renderSignalCards({ signals: [], zero_result_note_en: 'None.', zero_result_note_zh: '无。' });
+  assert.match(emptySignals, /class="zero-state" data-reveal="replay"/);
+  const emptyStakes = renderStakeCards({ stakes: [] });
+  assert.match(emptyStakes, /class="stakes-empty" data-reveal="replay"/);
+  const notice = renderEventCards({ events: [], ai_enrichment: { status: 'not-configured' } });
+  assert.match(notice, /class="timeline-empty" data-reveal="replay"/);
 });
 
 console.log(`\n${passed} layout checks passed`);

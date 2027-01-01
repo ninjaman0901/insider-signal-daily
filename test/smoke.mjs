@@ -45,6 +45,11 @@ check('GET / exposes progressive motion hooks and reduced-motion bypass', () => 
   assert.match(page, /data-reveal/);
   assert.match(page, /data-count="/);
   assert.match(page, /data-animate="score"/);
+  assert.match(page, /data-motion-block/);
+  assert.match(page, /class="chat-panel" data-reveal="replay"/);
+  assert.match(page, /class="quick" data-reveal="replay" data-motion-block/);
+  assert.match(page, /id="chat" data-reveal="replay" data-motion-block/);
+  assert.match(page, /<footer data-reveal="replay">/);
   assert.match(page, /data-scroll-progress/);
   assert.match(page, /data-hero-panel/);
   assert.match(page, /prefers-reduced-motion:reduce/);
@@ -137,9 +142,11 @@ check('homepage event timeline and stake table fallback never invent AI summarie
   assert.match(fallbackEvents, /Test Co filed an earnings event/);
   assert.match(fallbackEvents, /class="event-timeline"/);
   assert.match(fallbackEvents, /class="event-row" data-reveal="replay"/);
+  assert.match(fallbackEvents, /class="event-heading" data-motion-block/);
   assert.doesNotMatch(fallbackEvents, /class="signal intel-card"/);
   assert.doesNotMatch(fallbackEvents, /Step 5 summary|class="explanations"/);
   assert.match(fallbackStakes, /class="stakes-table"/);
+  assert.match(fallbackStakes, /class="stakes-table-wrap" data-reveal="replay"/);
   assert.match(fallbackStakes, /aria-label="Stake percentage unavailable"/);
   assert.doesNotMatch(fallbackStakes, /class="signal intel-card"/);
   assert.doesNotMatch(fallbackStakes, /Step 5 summary|class="explanations"/);

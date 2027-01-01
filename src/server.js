@@ -43,7 +43,7 @@ function renderPage(data, brief, events, stakes) {
   const dataBadge = data.source === 'live-edgar'
     ? `<svg viewBox="0 0 12 12" aria-hidden="true"><circle class="status-dot" cx="6" cy="6" r="3" style="fill:var(--buy)"/></svg>live EDGAR · ${brief.scanned_count} filings`
     : `<svg viewBox="0 0 12 12" aria-hidden="true"><circle class="status-dot" cx="6" cy="6" r="3"/></svg>snapshot ${escapeHtml(data.asOf || brief.date)}`;
-  const source = `<p class="sub data-source">Data: ${escapeHtml(brief.data_source)} · ${escapeHtml(brief.scanned_count)} filings scanned</p>`;
+  const source = `<p class="sub data-source" data-reveal="replay">Data: ${escapeHtml(brief.data_source)} · ${escapeHtml(brief.scanned_count)} filings scanned</p>`;
   const allLive = [data.source, events.source, stakes.source].every((source) => String(source).startsWith('live-edgar'));
   const allSnapshots = [data.source, events.source, stakes.source].every((source) => String(source).startsWith('snapshot'));
   const eyebrow = allLive ? 'SEC INTELLIGENCE · LIVE' : allSnapshots ? 'SEC INTELLIGENCE · SNAPSHOT' : 'SEC INTELLIGENCE · MIXED SOURCES';
@@ -61,8 +61,8 @@ function renderPage(data, brief, events, stakes) {
     .replace('<p class="note" id="start-note"></p>', `<p class="note" id="start-note">${note}</p>`)
     .replace('<span class="badge" id="data-badge">data: loading…</span>', `<span class="badge" id="data-badge">${dataBadge}</span>`)
     .replace('<div id="signals">Loading live SEC EDGAR Form 4 feed…</div>', `<div id="signals">${source}${renderSignalCards(brief, { skipFeaturedTicker: true })}</div>`)
-    .replace('<div id="events">Loading SEC EDGAR Form 8-K feed…</div>', `<div id="events"><p class="data-source">Data: ${escapeHtml(events.source)} · ${escapeHtml(events.filingsScanned)} filings scanned</p>${renderEventCards(events)}</div>`)
-    .replace('<div id="stakes">Loading SEC EDGAR SC 13D/13G feed…</div>', `<div id="stakes"><p class="data-source">Data: ${escapeHtml(stakes.source)} · ${escapeHtml(stakes.filingsScanned)} filings scanned</p>${renderStakeCards(stakes)}</div>`);
+    .replace('<div id="events">Loading SEC EDGAR Form 8-K feed…</div>', `<div id="events"><p class="data-source" data-reveal="replay">Data: ${escapeHtml(events.source)} · ${escapeHtml(events.filingsScanned)} filings scanned</p>${renderEventCards(events)}</div>`)
+    .replace('<div id="stakes">Loading SEC EDGAR SC 13D/13G feed…</div>', `<div id="stakes"><p class="data-source" data-reveal="replay">Data: ${escapeHtml(stakes.source)} · ${escapeHtml(stakes.filingsScanned)} filings scanned</p>${renderStakeCards(stakes)}</div>`);
 }
 
 async function getEnrichedData() {

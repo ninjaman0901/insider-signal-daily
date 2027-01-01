@@ -33,12 +33,17 @@ check('homepage template exposes reveal, score, count, nav, progress, and hero h
   assert.match(html, /class="section-head" data-reveal="replay"/);
   assert.match(html, /class="step" data-reveal="replay"/);
   assert.match(html, /class="proof-band" aria-labelledby="proof-title" data-reveal="replay"/);
+  assert.match(html, /class="chat-panel" data-reveal="replay"/);
+  assert.match(html, /class="quick" data-reveal="replay" data-motion-block/);
+  assert.match(html, /id="chat" data-reveal="replay" data-motion-block/);
+  assert.match(html, /class="proof-mini" data-reveal="replay"/);
+  assert.match(html, /<footer data-reveal="replay">/);
 });
 
 check('reserve-zone reveals use 85/88 hysteresis, 550/450 timing, and 60/40 stagger', () => {
   assert.match(html, /translate3d\(0,16px,0\)/);
-  assert.match(html, /\[data-reveal\] \{[^}]*transition:opacity \.45s ease-in,transform \.45s ease-in;[^}]*transition-delay:0ms;/);
-  assert.match(html, /\[data-reveal\]\.is-revealed \{[^}]*transition:opacity \.55s ease-out,transform \.55s ease-out;[^}]*transition-delay:var\(--reveal-delay,0ms\);/);
+  assert.match(html, /\.motion-ready \.motion-target \{[^}]*transition:opacity \.45s ease-in,transform \.45s ease-in;[^}]*transition-delay:0ms;/);
+  assert.match(html, /\.motion-ready \.motion-target\.is-revealed \{[^}]*transition:opacity \.55s ease-out,transform \.55s ease-out;[^}]*transition-delay:var\(--reveal-delay,0ms\);/);
   assert.match(html, /\.motion-ready \.is-instant,\.motion-ready \.is-instant \* \{ transition:none!important; \}/);
   assert.match(html, /let lastScrollY = window\.scrollY/);
   assert.match(html, /let scrollDirection = null/);
@@ -54,6 +59,9 @@ check('reserve-zone reveals use 85/88 hysteresis, 550/450 timing, and 60/40 stag
   assert.match(html, /pendingInstant = true/);
   assert.match(html, /instantUntil = performance\.now\(\) \+ 1000/);
   assert.match(html, /reconcileMotion\(true\)/);
+  assert.match(html, /collectMotionBlocks/);
+  assert.match(html, /collectReplayTargets/);
+  assert.match(html, /classList\.add\('motion-target'\)/);
   assert.match(html, /trackScrollDirection\(\); requestScrollTick\(\)/);
   assert.match(html, /--reveal-stagger:60ms/);
   assert.match(html, /--reveal-stagger:40ms/);
@@ -75,7 +83,7 @@ check('reserve state animates bottom entry/exit and keeps top crossings instant'
   assert.deepEqual(reserveState({ visible: false }, { top: 840 }, 1000, 'down', true), { visible: true, changed: true, instant: true });
 });
 
-check('tall motion targets observe a heading or first child sentinel', () => {
+check('motion sentinels follow the nearest motion target with a tall-element fallback', () => {
   const start = html.indexOf('  function motionSentinel(');
   const end = html.indexOf('  function setMotionVisible(', start);
   assert.ok(start >= 0 && end > start);
@@ -93,6 +101,42 @@ check('tall motion targets observe a heading or first child sentinel', () => {
   assert.equal(motionSentinel(noHeading), first);
   assert.equal(motionSentinel(fallback), fallback);
   assert.equal(motionSentinel(child), heading);
+});
+
+check('tall replay roots split into semantic sub-blocks while short groups keep nested targets', () => {
+  const start = html.indexOf('  function isTallMotionElement(');
+  const end = html.indexOf('  function motionOrder(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const { collectMotionBlocks, collectReplayTargets } = new Function('window', `${source}\nreturn { collectMotionBlocks, collectReplayTargets };`)({ innerHeight: 1000 });
+  const block = (height = 100, children = [], marked = [], nestedReplay = []) => ({
+    getBoundingClientRect: () => ({ height }),
+    children,
+    contains: (child) => children.includes(child) || marked.includes(child),
+    querySelectorAll: (selector) => selector === '[data-motion-block]' ? marked : selector === '[data-reveal="replay"]' ? nestedReplay : [],
+    closest: () => null,
+  });
+  const header = block();
+  const breakdown = block();
+  const why = block();
+  const skeptic = block();
+  [header, breakdown, why, skeptic].forEach((item) => { item.closest = () => item; });
+  const tallCard = block(800, [], [header, breakdown, why, skeptic]);
+  assert.deepEqual(collectReplayTargets(tallCard), [header, breakdown, why, skeptic]);
+
+  const childA = block();
+  const childB = block();
+  const tallFallback = block(800, [childA, childB]);
+  assert.deepEqual(collectMotionBlocks(tallFallback), [childA, childB]);
+
+  const head = block();
+  const thread = block();
+  const quick = block();
+  const form = block();
+  [head, thread, quick, form].forEach((item) => { item.closest = () => null; });
+  const conversation = block(400, [], [], [head, thread, quick, form]);
+  [head, thread, quick, form].forEach((item) => { item.closest = () => conversation; });
+  assert.deepEqual(collectReplayTargets(conversation), [conversation, head, thread, quick, form]);
 });
 
 check('score rings and breakdown bars use viewport-triggered sweep and fill hooks', () => {
@@ -143,6 +187,7 @@ check('reduced motion disables animation, smooth scrolling, progress, and parall
   assert.match(html, /scroll-behavior:auto!important/);
   assert.match(html, /\.scroll-progress \{ display:none; \}/);
   assert.match(html, /\.hero-panel \{ transform:none!important; will-change:auto; \}/);
+  assert.match(html, /\.motion-ready \.motion-target \{ opacity:1!important; transform:none!important; \}/);
   assert.match(html, /if \(motionQuery\.matches \|\| !\('IntersectionObserver' in window\)\) return stopMotion\(\);/);
 });
 
@@ -151,7 +196,7 @@ check('hero and stats stay visible while signals and desk rows use replay hooks'
   assert.doesNotMatch(renderHomeStats(brief), /data-reveal/);
   assert.match(renderHeroSignal(brief), /class="score-ring"[^>]+data-animate="score"/);
   assert.match(renderSignalCards(brief), /class="signal" data-reveal="replay"/);
-  assert.match(renderSignalCards(brief), /class="score-breakdown" data-animate="score"/);
+  assert.match(renderSignalCards(brief), /class="score-breakdown" data-animate="score" data-motion-block/);
   assert.match(renderEventCards({ events: [{ company: 'Event Co', form_type: '8-K', filed: '2027-01-01', item_codes: [], one_line_en: 'Event filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="event-row" data-reveal="replay"/);
   assert.match(renderStakeCards({ stakes: [{ subject_company: 'Stake Co', filer: 'Filer', form_type: 'SC 13D', filed: '2027-01-01', accession: 'x', one_line_en: 'Stake filed.' }], ai_enrichment: { status: 'not-configured' } }), /class="stakes-table-wrap" data-reveal/);
 });

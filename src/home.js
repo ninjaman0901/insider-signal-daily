@@ -33,7 +33,7 @@ function scoreBreakdown(signal) {
   const components = Array.isArray(signal.score_components) ? signal.score_components : [];
   if (!components.length) return '';
   const total = components.reduce((sum, component) => sum + numeric(component.points), 0);
-  return `<div class="score-breakdown" data-animate="score" aria-label="Deterministic score breakdown">
+  return `<div class="score-breakdown" data-animate="score" data-motion-block aria-label="Deterministic score breakdown">
     <div class="score-breakdown-head"><span>Score breakdown</span><b>${total} / ${escapeHtml(signal.score)}</b></div>
     ${components.map((component) => {
       const max = numeric(component.max);
@@ -44,7 +44,7 @@ function scoreBreakdown(signal) {
 }
 
 function explanationSection(title, en, zh) {
-  return `<section class="explanation-section"><h4>${escapeHtml(title)}</h4>
+  return `<section class="explanation-section" data-motion-block><h4>${escapeHtml(title)}</h4>
     <p class="explanation-en" lang="en"><span class="lang">EN</span>${escapeHtml(en)}</p>
     <p class="explanation-zh" lang="zh-CN"><span class="lang">中文</span>${escapeHtml(zh)}</p>
   </section>`;
@@ -58,10 +58,10 @@ function explanationGrid(signal) {
 }
 
 function enrichmentNotice(status, signals = []) {
-  if (status === 'partial-enriched') return '<p class="ai-status">AI explanations partial — deterministic brief retained for missing signals.</p>';
-  if (status !== 'enriched') return '<p class="ai-status">AI explanations unavailable — rule-based brief</p>';
+  if (status === 'partial-enriched') return '<p class="ai-status" data-reveal="replay">AI explanations partial — deterministic brief retained for missing signals.</p>';
+  if (status !== 'enriched') return '<p class="ai-status" data-reveal="replay">AI explanations unavailable — rule-based brief</p>';
   if (signals.some((signal) => !hasExplanations(signal))) {
-    return '<p class="ai-status">AI explanations cover the requested top signals — deterministic brief retained for the rest.</p>';
+    return '<p class="ai-status" data-reveal="replay">AI explanations cover the requested top signals — deterministic brief retained for the rest.</p>';
   }
   return '';
 }
@@ -69,17 +69,17 @@ function enrichmentNotice(status, signals = []) {
 const hasSummary = (record) => ['summary_en', 'summary_zh'].every((field) => typeof record[field] === 'string' && record[field].trim());
 
 function summaryNotice(status, records = []) {
-  if (status === 'partial-enriched') return '<p class="feed-notice">AI summaries partial — deterministic filings retained for missing records.</p>';
-  if (status !== 'enriched') return '<p class="feed-notice">AI summaries unavailable — deterministic filings only</p>';
+  if (status === 'partial-enriched') return '<p class="feed-notice" data-reveal="replay">AI summaries partial — deterministic filings retained for missing records.</p>';
+  if (status !== 'enriched') return '<p class="feed-notice" data-reveal="replay">AI summaries unavailable — deterministic filings only</p>';
   if (records.some((record) => !hasSummary(record))) {
-    return '<p class="feed-notice">AI summaries cover the requested top records — deterministic filings retained for the rest.</p>';
+    return '<p class="feed-notice" data-reveal="replay">AI summaries cover the requested top records — deterministic filings retained for the rest.</p>';
   }
   return '';
 }
 
 function eventSummary(record) {
   if (!hasSummary(record)) return '';
-  return `<div class="event-summary">
+  return `<div class="event-summary" data-motion-block>
     <span class="event-summary-label">Step 5 summary</span>
     <p lang="en">${escapeHtml(record.summary_en)}</p>
     <p class="event-summary-zh" lang="zh-CN">${escapeHtml(record.summary_zh)}</p>
@@ -96,12 +96,12 @@ export function renderEventCards(feed) {
       <time class="event-date" datetime="${escapeHtml(event.filed)}">${escapeHtml(event.filed)}</time>
       <span class="event-dot" aria-hidden="true"></span>
       <div class="event-content">
-        <div class="event-heading">
+        <div class="event-heading" data-motion-block>
           <div class="event-company">${event.ticker ? `<span class="event-ticker">${escapeHtml(event.ticker)}</span>` : ''}<h4>${escapeHtml(event.company)}</h4></div>
           ${filingLink}
         </div>
-        ${(event.item_codes || []).length ? `<div class="item-list" aria-label="8-K item types">${event.item_codes.map((item) => `<span class="item-chip"><b>${escapeHtml(item.code)}</b> ${escapeHtml(item.label)}</span>`).join('')}</div>` : ''}
-        <p class="event-one-line">${escapeHtml(event.one_line_en)}</p>
+        ${(event.item_codes || []).length ? `<div class="item-list" data-motion-block aria-label="8-K item types">${event.item_codes.map((item) => `<span class="item-chip"><b>${escapeHtml(item.code)}</b> ${escapeHtml(item.label)}</span>`).join('')}</div>` : ''}
+        <p class="event-one-line" data-motion-block>${escapeHtml(event.one_line_en)}</p>
         ${eventSummary(event)}
       </div>
     </article>`;
@@ -111,7 +111,7 @@ export function renderEventCards(feed) {
 
 export function renderStakeCards(feed) {
   const stakes = feed.stakes || [];
-  if (!stakes.length) return '<div class="stakes-empty" data-reveal>No recent SC 13D or SC 13G filings in the current feed.</div>';
+  if (!stakes.length) return '<div class="stakes-empty" data-reveal="replay">No recent SC 13D or SC 13G filings in the current feed.</div>';
   const rows = stakes.map((stake) => {
     const filer = stake.url
       ? `<a href="${escapeHtml(stake.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(stake.filer)}</a>`
@@ -126,7 +126,7 @@ export function renderStakeCards(feed) {
       <td class="num"><time datetime="${escapeHtml(stake.filed)}">${escapeHtml(stake.filed)}</time></td>
     </tr>`;
   }).join('\n');
-  return `<div class="stakes-table-wrap" data-reveal>
+  return `<div class="stakes-table-wrap" data-reveal="replay">
     <table class="stakes-table" aria-label="Recent activist stakes">
       <thead><tr><th scope="col">Filer</th><th scope="col">Subject</th><th scope="col" class="num">Stake %</th><th scope="col" class="num">Filed</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -181,7 +181,7 @@ export function renderSignalCards(brief, { skipFeaturedTicker = false } = {}) {
   const usable = status === 'enriched' || status === 'partial-enriched';
   const allSignals = brief.signals || [];
   if (!allSignals.length) {
-    return `<div class="zero-state"><h3>No qualifying signals today</h3>
+    return `<div class="zero-state" data-reveal="replay"><h3>No qualifying signals today</h3>
       <p>${escapeHtml(brief.zero_result_note_en)}</p>
       <p class="zero-note-zh" lang="zh-CN">${escapeHtml(brief.zero_result_note_zh)}</p>
     </div>`;
@@ -190,33 +190,33 @@ export function renderSignalCards(brief, { skipFeaturedTicker = false } = {}) {
   const hiddenCount = skipFeaturedTicker ? allSignals.filter((signal) => signal.ticker === featuredTicker).length : 0;
   const signals = skipFeaturedTicker ? allSignals.filter((signal) => signal.ticker !== featuredTicker) : allSignals;
   const featuredNote = hiddenCount > 1
-    ? `<p class="continuation-note">${escapeHtml(featuredTicker)} has ${hiddenCount} insider signals; the full breakdown is in brief.json.</p>`
+    ? `<p class="continuation-note" data-reveal="replay">${escapeHtml(featuredTicker)} has ${hiddenCount} insider signals; the full breakdown is in brief.json.</p>`
     : '';
   if (!signals.length) {
     return hiddenCount > 1
       ? featuredNote
-      : '<p class="continuation-note">The top signal is featured above. No additional qualifying signals today.</p>';
+      : '<p class="continuation-note" data-reveal="replay">The top signal is featured above. No additional qualifying signals today.</p>';
   }
   const cards = signals.map((signal, index) => {
     const explanations = usable && hasExplanations(signal) ? explanationGrid(signal) : '';
     const explanationBlock = explanations && index === 0
       ? `<div class="explanations">${explanations}</div>`
       : explanations
-        ? `<details class="explanations"><summary><span>Why it matters &amp; skeptic</span><span class="summary-lang">English / 中文</span></summary>${explanations}</details>`
+        ? `<details class="explanations"><summary data-motion-block><span>Why it matters &amp; skeptic</span><span class="summary-lang">English / 中文</span></summary>${explanations}</details>`
         : '';
     const action = String(signal.action || '').toUpperCase();
     const actionClass = action === 'SELL' ? 'sell' : 'buy';
     const score = Math.max(0, Math.min(100, numeric(signal.score)));
     return `<article class="signal" data-reveal="replay" style="--i:${index}">
-      <div class="signal-header">
+      <div class="signal-header" data-motion-block>
         <div class="signal-title"><div class="ticker-line"><h3>${escapeHtml(signal.ticker)}</h3><span class="action ${actionClass}">${escapeHtml(action)}</span>${clusterBadge(signal)}</div><p>${escapeHtml(signal.company)}</p></div>
         ${scoreRing(score, signal.action)}
       </div>
-      <p class="one-line">${escapeHtml(signal.one_line_en)}</p>
-      <div class="signal-meta"><span>${escapeHtml(signal.insider_name)} · ${escapeHtml(signal.role)}</span><span><b>${shares(signal.shares)}</b> shares</span><span><b>${numeric(signal.price) > 0 ? `$${numeric(signal.price).toFixed(2)}` : '—'}</b> / share</span><span><b>${formatUsd(signal.value_usd)}</b> value</span></div>
-      <div class="score-bar" data-score-band="${actionClass}" data-animate="score" role="progressbar" aria-label="Signal score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${score}"><span style="width:${score}%"></span></div>
+      <p class="one-line" data-motion-block>${escapeHtml(signal.one_line_en)}</p>
+      <div class="signal-meta" data-motion-block><span>${escapeHtml(signal.insider_name)} · ${escapeHtml(signal.role)}</span><span><b>${shares(signal.shares)}</b> shares</span><span><b>${numeric(signal.price) > 0 ? `$${numeric(signal.price).toFixed(2)}` : '—'}</b> / share</span><span><b>${formatUsd(signal.value_usd)}</b> value</span></div>
+      <div class="score-bar" data-score-band="${actionClass}" data-animate="score" data-motion-block role="progressbar" aria-label="Signal score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${score}"><span style="width:${score}%"></span></div>
       ${scoreBreakdown(signal)}
-      ${explanationBlock}
+      ${explanationBlock || `<p class="ai-status" data-motion-block>${escapeHtml(enrichmentNotice(status, allSignals).replace(/<[^>]+>/g, ''))}</p>`}
     </article>`;
   }).join('\n');
   return enrichmentNotice(status, allSignals) + featuredNote + cards;

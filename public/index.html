@@ -220,8 +220,8 @@
   @keyframes glow-pulse { from { opacity:.72; transform:scale(1); } to { opacity:1; transform:scale(1.035); } }
   @media (prefers-reduced-motion:no-preference) {
     html { scroll-behavior:smooth; }
-    .motion-ready [data-reveal] { opacity:0; transform:translate3d(0,16px,0); transition:opacity .45s ease-in,transform .45s ease-in; transition-delay:0ms; }
-    .motion-ready [data-reveal].is-revealed { opacity:1; transform:translate3d(0,0,0); transition:opacity .55s ease-out,transform .55s ease-out; transition-delay:var(--reveal-delay,0ms); }
+    .motion-ready .motion-target { opacity:0; transform:translate3d(0,16px,0); transition:opacity .45s ease-in,transform .45s ease-in; transition-delay:0ms; }
+    .motion-ready .motion-target.is-revealed { opacity:1; transform:translate3d(0,0,0); transition:opacity .55s ease-out,transform .55s ease-out; transition-delay:var(--reveal-delay,0ms); }
     .motion-ready .is-instant,.motion-ready .is-instant * { transition:none!important; }
     .motion-ready .score-ring:not(.is-animated) .score-ring-value { stroke-dashoffset:100; }
     .motion-ready .score-ring.is-animated .score-ring-value { transition:stroke-dashoffset .55s ease-out; transition-delay:var(--reveal-delay,0ms); }
@@ -240,7 +240,7 @@
     .scroll-progress { display:none; }
     .hero-panel { transform:none!important; will-change:auto; }
     .start:hover,.ghost:hover { transform:none; }
-    .motion-ready [data-reveal] { opacity:1!important; transform:none!important; }
+    .motion-ready .motion-target { opacity:1!important; transform:none!important; }
     .motion-ready .score-ring .score-ring-value { stroke-dashoffset:var(--ring-offset)!important; }
   }
 </style>
@@ -281,11 +281,11 @@
       <div id="signals">Loading live SEC EDGAR Form 4 feed…</div>
     </section>
     <div class="conversation-column">
-      <aside class="chat-panel" data-reveal style="--i:1" aria-labelledby="chat-title">
-        <div class="chat-head"><h2 id="chat-title">Conversation</h2><p>The same agent that answers your texts.</p></div>
-        <div id="thread" aria-live="polite"><div class="empty-chat">Ask the desk agent about a ticker or request the daily brief.</div></div>
-        <div class="quick"><button data-msg="START">START</button><button data-msg="BRIEF">BRIEF</button><button data-msg="TEAM?">TEAM?</button><button data-msg="SUBSCRIBE">SUBSCRIBE</button><button data-msg="STOP">STOP</button><button data-msg="HANDOFF">HANDOFF</button><button data-msg="BRIEF" lang="en">EN</button><button data-msg="简报" lang="zh-CN">中文</button></div>
-        <form id="chat"><input id="msg" aria-label="Message the agent" placeholder="Message the agent…" autocomplete="off"><button type="submit">Send<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 8 11-6-4 12-2-5-5-1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button></form>
+      <aside class="chat-panel" data-reveal="replay" style="--i:1" aria-labelledby="chat-title">
+        <div class="chat-head" data-reveal="replay" data-motion-block><h2 id="chat-title">Conversation</h2><p>The same agent that answers your texts.</p></div>
+        <div id="thread" data-reveal="replay" data-motion-block aria-live="polite"><div class="empty-chat">Ask the desk agent about a ticker or request the daily brief.</div></div>
+        <div class="quick" data-reveal="replay" data-motion-block><button data-msg="START">START</button><button data-msg="BRIEF">BRIEF</button><button data-msg="TEAM?">TEAM?</button><button data-msg="SUBSCRIBE">SUBSCRIBE</button><button data-msg="STOP">STOP</button><button data-msg="HANDOFF">HANDOFF</button><button data-msg="BRIEF" lang="en">EN</button><button data-msg="简报" lang="zh-CN">中文</button></div>
+        <form id="chat" data-reveal="replay" data-motion-block><input id="msg" aria-label="Message the agent" placeholder="Message the agent…" autocomplete="off"><button type="submit">Send<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m2 8 11-6-4 12-2-5-5-1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button></form>
       </aside>
     </div>
   </div>
@@ -309,7 +309,7 @@
           <div class="section-head" data-reveal="replay"><h3 id="stakes-title">Activist stakes</h3><p>SC 13D / SC 13G</p></div>
           <div id="stakes">Loading SEC EDGAR SC 13D/13G feed…</div>
         </section>
-        <aside class="proof-mini" data-reveal aria-label="Agent tool surface">
+        <aside class="proof-mini" data-reveal="replay" aria-label="Agent tool surface">
           <span class="eyebrow">Agent surface</span>
           <h3>Deterministic JSON, ready for tools.</h3>
           <p>CORS-enabled endpoints with source and fallback labels.</p>
@@ -320,16 +320,16 @@
   </section>
 </main>
 <section class="proof-band" aria-labelledby="proof-title" data-reveal="replay"><div class="shell">
-  <div class="section-head"><h2 id="proof-title">Proof, not promises</h2><p>Public feeds and tooling you can inspect</p></div>
-  <div class="proof-metrics">
+  <div class="section-head" data-motion-block><h2 id="proof-title">Proof, not promises</h2><p>Public feeds and tooling you can inspect</p></div>
+  <div class="proof-metrics" data-motion-block>
     <div class="proof-metric"><strong>3</strong><span>SEC filing feeds</span></div>
     <div class="proof-metric"><strong>3</strong><span>Agent tools</span></div>
     <div class="proof-metric"><strong>2</strong><span>Summary languages</span></div>
     <div class="proof-metric"><strong>6</strong><span>Inspector links</span></div>
   </div>
-  <div class="proof-links"><a href="/api/brief.json">/api/brief.json</a><a href="/api/events.json">/api/events.json</a><a href="/api/stakes.json">/api/stakes.json</a><a href="/api/tools.json">/api/tools.json</a><a href="/api/brain">/api/brain</a><a href="/api/health">/api/health</a></div>
+  <div class="proof-links" data-motion-block><a href="/api/brief.json">/api/brief.json</a><a href="/api/events.json">/api/events.json</a><a href="/api/stakes.json">/api/stakes.json</a><a href="/api/tools.json">/api/tools.json</a><a href="/api/brain">/api/brain</a><a href="/api/health">/api/health</a></div>
 </div></section>
-<footer><div class="shell">
+<footer data-reveal="replay"><div class="shell">
   <p>Data: SEC EDGAR Form 4, Form 8-K, and SC 13D/G. Noise filtered: option exercises, tax withholding, and 10b5-1 plans. Not financial advice.</p>
 </div></footer>
 <script>
@@ -359,6 +359,7 @@ function bubble(text, who) {
   element.className = 'bubble ' + who;
   element.textContent = text;
   $('#thread').appendChild(element);
+  window.dispatchEvent(new Event('motion:rebuild'));
   element.scrollIntoView({ behavior:motionQuery.matches ? 'auto' : 'smooth', block:'nearest' });
 }
 async function send(text) {
@@ -407,10 +408,9 @@ loadBadges();
 
   function setStagger() {
     const stagger = Number.parseFloat(getComputedStyle(root).getPropertyValue('--reveal-stagger')) || 60;
-    document.querySelectorAll('[data-reveal]').forEach((element) => {
-      const index = Number.parseInt(element.style.getPropertyValue('--i'), 10);
-      const order = Number.isFinite(index) ? Math.min(Math.max(index, 0), 8) : 0;
-      element.style.setProperty('--reveal-delay', `${order * stagger}ms`);
+    motionTargets.forEach((record) => {
+      const order = Number.isFinite(record.order) ? Math.min(Math.max(record.order, 0), 8) : 0;
+      record.element.style.setProperty('--reveal-delay', `${order * stagger}ms`);
     });
   }
 
@@ -456,7 +456,7 @@ loadBadges();
   }
 
   function motionSentinel(element) {
-    const owner = element.closest?.('[data-reveal="replay"]');
+    const owner = element.closest?.('.motion-target');
     if (owner && owner !== element) return motionSentinel(owner);
     if (element.getBoundingClientRect().height <= window.innerHeight * 0.6) return element;
     return element.querySelector('h2,h3,h4') || element.firstElementChild || element;
@@ -510,42 +510,97 @@ loadBadges();
     });
   }
 
-  function registerMotionTargets() {
-    motionTargets.length = 0;
-    document.querySelectorAll('[data-reveal="replay"]').forEach((element) => {
-      motionTargets.push({ element, sentinel: motionSentinel(element), visibleClass: 'is-revealed', visible: false, instantFrame: null });
-    });
-    document.querySelectorAll('[data-animate="score"]').forEach((element) => {
-      motionTargets.push({ element, sentinel: motionSentinel(element), visibleClass: 'is-animated', visible: false, instantFrame: null });
-    });
-    document.querySelectorAll('[data-reveal]:not([data-reveal="replay"])').forEach((element) => {
-      motionTargets.push({ element, sentinel: motionSentinel(element), visibleClass: 'is-revealed', once: true, settled: false, visible: false, instantFrame: null });
-    });
+  function isTallMotionElement(element) {
+    return element.getBoundingClientRect().height > window.innerHeight * 0.6;
   }
 
-  function refreshMotionSentinels() {
+  function topLevelMotionBlocks(element) {
+    return [...element.querySelectorAll('[data-motion-block]')]
+      .filter((block) => block !== element && element.contains(block) && block.closest('[data-motion-block]') === block);
+  }
+
+  function collectMotionBlocks(element) {
+    if (!isTallMotionElement(element)) return [element];
+    const marked = topLevelMotionBlocks(element);
+    const blocks = marked.length ? marked : [...element.children];
+    if (!blocks.length) return [element];
+    return blocks.flatMap((block) => collectMotionBlocks(block));
+  }
+
+  function collectReplayTargets(root) {
+    if (isTallMotionElement(root)) return collectMotionBlocks(root);
+    const targets = [root];
+    const nested = [...root.querySelectorAll('[data-reveal="replay"]')]
+      .filter((element) => element.closest('[data-reveal="replay"]') === root);
+    nested.forEach((element) => targets.push(...collectReplayTargets(element)));
+    return targets;
+  }
+
+  function motionOrder(element) {
+    const index = Number.parseInt(element.style.getPropertyValue('--i'), 10);
+    return Number.isFinite(index) ? Math.min(Math.max(index, 0), 8) : 0;
+  }
+
+  function clearMotionTargets() {
     motionTargets.forEach((record) => {
-      if (record.settled) return;
-      const sentinel = motionSentinel(record.element);
-      if (sentinel === record.sentinel) return;
-      const observer = record.once ? revealObserver : record.visibleClass === 'is-revealed' ? replayObserver : scoreObserver;
-      observer?.unobserve(record.sentinel);
-      record.sentinel = sentinel;
-      observer?.observe(sentinel);
+      if (record.instantFrame) cancelAnimationFrame(record.instantFrame);
+      record.element.classList.remove('motion-target', 'is-revealed', 'is-animated', 'is-instant');
     });
+    motionTargets.length = 0;
+  }
+
+  function addMotionRecord(element, visibleClass, { once = false, order = 0 } = {}) {
+    if (visibleClass === 'is-revealed') {
+      element.classList.add('motion-target');
+      if (!element.hasAttribute('data-reveal')) element.setAttribute('data-reveal', 'replay');
+    }
+    motionTargets.push({ element, sentinel: motionSentinel(element), visibleClass, once, settled: false, visible: false, instantFrame: null, order });
+  }
+
+  function registerMotionTargets() {
+    clearMotionTargets();
+    const replayRoots = [...document.querySelectorAll('[data-reveal="replay"]')]
+      .filter((element) => element.closest('[data-reveal="replay"]') === element);
+    replayRoots.forEach((root) => {
+      const rootOrder = motionOrder(root);
+      collectReplayTargets(root).forEach((element, index) => {
+        addMotionRecord(element, 'is-revealed', { order: Math.min(8, rootOrder + index) });
+      });
+    });
+    const orderByElement = new Map(motionTargets.map((record) => [record.element, record.order]));
+    document.querySelectorAll('[data-animate="score"]').forEach((element) => {
+      const owner = element.closest('.motion-target');
+      addMotionRecord(element, 'is-animated', { order: orderByElement.get(owner || element) || 0 });
+    });
+    const onceRoots = [...document.querySelectorAll('[data-reveal]:not([data-reveal="replay"])')]
+      .filter((element) => element.closest('[data-reveal]:not([data-reveal="replay"])') === element);
+    onceRoots.forEach((root) => addMotionRecord(root, 'is-revealed', { once: true, order: motionOrder(root) }));
+  }
+
+  function observeMotionTargets() {
+    motionTargets.filter((record) => record.once).forEach((record) => revealObserver.observe(record.sentinel));
+    motionTargets.filter((record) => !record.once && record.visibleClass === 'is-revealed').forEach((record) => replayObserver.observe(record.sentinel));
+    motionTargets.filter((record) => record.visibleClass === 'is-animated').forEach((record) => scoreObserver.observe(record.sentinel));
+  }
+
+  function rebuildMotionTargets() {
+    if (!motionActive) return;
+    [revealObserver, replayObserver, scoreObserver].forEach((observer) => observer?.disconnect());
+    registerMotionTargets();
+    setStagger();
+    observeMotionTargets();
+    reconcileMotion(true);
   }
 
   function startObservers() {
-    setStagger();
     registerMotionTargets();
+    setStagger();
     revealObserver = new IntersectionObserver(requestScrollTick, { threshold: 0, rootMargin: '0px 0px -15% 0px' });
-    motionTargets.filter((record) => record.once).forEach((record) => revealObserver.observe(record.sentinel));
 
     replayObserver = new IntersectionObserver(requestScrollTick, { threshold: 0, rootMargin: '0px 0px -15% 0px' });
-    motionTargets.filter((record) => !record.once && record.visibleClass === 'is-revealed').forEach((record) => replayObserver.observe(record.sentinel));
 
     scoreObserver = new IntersectionObserver(requestScrollTick, { threshold: 0, rootMargin: '0px 0px -15% 0px' });
-    motionTargets.filter((record) => record.visibleClass === 'is-animated').forEach((record) => scoreObserver.observe(record.sentinel));
+    observeMotionTargets();
 
     countObserver = new IntersectionObserver((entries, observer) => {
       entries.forEach((entry) => {
@@ -623,10 +678,7 @@ loadBadges();
     root.classList.remove('motion-ready');
     [revealObserver, replayObserver, scoreObserver, countObserver, sectionObserver].forEach((observer) => observer?.disconnect());
     revealObserver = replayObserver = scoreObserver = countObserver = sectionObserver = null;
-    motionTargets.forEach((record) => {
-      if (record.instantFrame) cancelAnimationFrame(record.instantFrame);
-    });
-    motionTargets.length = 0;
+    clearMotionTargets();
     countFrames.forEach((frame) => cancelAnimationFrame(frame));
     countFrames.clear();
     document.querySelectorAll('[data-count]').forEach((element) => {
@@ -643,10 +695,14 @@ loadBadges();
   window.addEventListener('scroll', () => { trackScrollDirection(); requestScrollTick(); }, { passive: true });
   window.addEventListener('resize', () => {
     if (!motionActive) return;
-    refreshMotionSentinels();
+    rebuildMotionTargets();
     pendingInstant = true;
     requestScrollTick();
   }, { passive: true });
+  window.addEventListener('motion:rebuild', rebuildMotionTargets);
+  document.addEventListener('toggle', () => {
+    if (motionActive) rebuildMotionTargets();
+  }, true);
   document.querySelectorAll('a[href^="#"]').forEach((link) => link.addEventListener('click', () => {
     instantUntil = performance.now() + 1000;
     requestScrollTick();
